@@ -988,7 +988,7 @@ class BookController
                 $fileHelper = new FileHelper($file['tmp_name']);
                 $pdfPath = $fileHelper->storeFile($file);
 
-                if (!$pdfPath || !is_array($pdfPath)) {
+                if (!$pdfPath) {
                     $results['failed'][] = [
                         'filename' => $file['name'],
                         'reason' => $fileHelper->rejectReason ?? 'Failed to store PDF'
