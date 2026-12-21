@@ -21,6 +21,7 @@ export class DashboardPage extends BasePage {
   readonly showAllBooksButton: Locator;
   readonly serverLogsLink: Locator;
   readonly loansLink: Locator;
+  readonly statsLink: Locator;
   readonly addPhysicalButton: Locator;
   readonly addPhysicalDialog: Locator;
 
@@ -41,6 +42,7 @@ export class DashboardPage extends BasePage {
     this.showAllBooksButton = page.getByRole('button', { name: 'Show all books' });
     this.serverLogsLink = page.getByRole('link', { name: 'Server logs' });
     this.loansLink = page.getByTestId('loans-link');
+    this.statsLink = page.getByTestId('stats-link');
     this.addPhysicalButton = page.getByTestId('add-physical-button');
     // The edit modal doubles as the "Add physical book" form.
     this.addPhysicalDialog = page.getByRole('dialog', { name: 'Add physical book' });

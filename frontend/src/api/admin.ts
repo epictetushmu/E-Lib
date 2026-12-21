@@ -110,6 +110,31 @@ export function getLoans() {
   return client.get<ApiResponse<LoanRecord[]>>('/v1/admin/loans')
 }
 
+export interface BookCount {
+  book_id: string
+  title: string
+  count: number
+}
+
+export interface QueryCount {
+  query: string
+  count: number
+}
+
+export interface AdminStats {
+  loans: { active: number; overdue: number; overdue_rate: number | null }
+  most_borrowed: BookCount[]
+  waitlists: BookCount[]
+  popular_searches: QueryCount[]
+  zero_result_searches: QueryCount[]
+  /** How far back the search lists look */
+  search_days: number
+}
+
+export function getStats() {
+  return client.get<ApiResponse<AdminStats>>('/v1/admin/stats')
+}
+
 /** Hand a physical copy to a reader at the desk (their reservation, or a walk-in). */
 export function checkOut(bookId: string, email: string) {
   return client.post<ApiResponse<{ due_at: string; username: string | null }>>('/v1/admin/loans/checkout', {

@@ -153,7 +153,8 @@
       "categoriesPlaceholder": "Fiction, Fantasy, Adventure…",
       "saving": "Saving…",
       "addBook": "Add book",
-      "saveChanges": "Save Changes"
+      "saveChanges": "Save Changes",
+      "statistics": "Statistics"
     },
     "upload": {
       "pdfOnly": "Please select supported PDF files only.",
@@ -233,6 +234,28 @@
       "loading": "Loading logs",
       "noErrors": "No error logs available",
       "noRequests": "No request logs available"
+    },
+    "stats": {
+      "loadFailed": "Failed to load statistics.",
+      "loading": "Loading statistics",
+      "overdueRate": "Overdue rate",
+      "loansOut": "Loans out now",
+      "overdue": "Overdue",
+      "lastDays": "Last {n} day. | Last {n} days.",
+      "mostBorrowed": "Most borrowed",
+      "mostBorrowedHint": "All time.",
+      "mostBorrowedEmpty": "No books have been borrowed yet.",
+      "waitlists": "Waitlists",
+      "waitlistsHint": "Books readers are queueing for right now.",
+      "waitlistsEmpty": "Nobody is waiting for a book.",
+      "popular": "Popular searches",
+      "popularEmpty": "No searches yet.",
+      "zeroResults": "Searches with no results",
+      "zeroResultsHint": "What readers look for and the library doesn't have.",
+      "zeroResultsEmpty": "Every search found something.",
+      "unitLoans": "loan | loans",
+      "unitWaiting": "waiting | waiting",
+      "unitSearches": "search | searches"
     }
   },
   "categoryPicker": {

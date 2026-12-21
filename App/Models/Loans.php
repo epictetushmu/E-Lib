@@ -249,6 +249,59 @@ class Loans extends BaseModel
         $this->setHistory($historyId, [$field => new UTCDateTime()]);
     }
 
+    // --- Statistics (admin) ---
+
+    /**
+     * Books with the most loans ever (reservations never picked up don't count).
+     *
+     * @return list<array{book_id: string, count: int}>
+     */
+    public function mostBorrowed(int $limit): array
+    {
+        return $this->countBy(self::HISTORY, ['borrowed_at' => ['$ne' => null]], $limit);
+    }
+
+    /**
+     * Books people are waiting for, longest line first.
+     *
+     * @return list<array{book_id: string, count: int}>
+     */
+    public function waitlistLengths(int $limit): array
+    {
+        return $this->countBy(self::WAITLIST, [], $limit);
+    }
+
+    /**
+     * Loan records that may still be out right now, for BookService::loanState to classify. PDF loans past
+     * their due date ended by themselves, so they're left out here rather than fetched and called expired.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function openLoans(): array
+    {
+        return $this->history([
+            'returned_at' => null,
+            'cancelled_at' => null,
+            'due_at' => ['$ne' => null],
+            '$or' => [['kind' => 'physical'], ['due_at' => ['$gt' => new UTCDateTime()]]],
+        ], 0);
+    }
+
+    /**
+     * @param array<string, mixed> $match
+     * @return list<array{book_id: string, count: int}>
+     */
+    private function countBy(string $collection, array $match, int $limit): array
+    {
+        $rows = $this->db->aggregate($collection, [
+            ['$match' => (object) $match],
+            ['$group' => ['_id' => '$book_id', 'count' => ['$sum' => 1]]],
+            ['$sort' => ['count' => -1, '_id' => 1]],
+            ['$limit' => $limit],
+        ]);
+        return array_map(fn ($row) => ['book_id' => (string) $row['_id'], 'count' => (int) $row['count']], $rows);
+    }
+
     public function deleteForBook(string $bookId): void
     {
         $this->db->delete($this->collection, ['book_id' => $bookId]);
