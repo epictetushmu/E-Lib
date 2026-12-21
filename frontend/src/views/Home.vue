@@ -100,7 +100,7 @@ onUnmounted(() => {
       data-testid="continue-reading"
     >
       <h2 id="continue-reading-title" class="section-title">Continue reading</h2>
-      <div class="grid-books">
+      <div class="grid-books reading-row">
         <BookCard
           v-for="item in reading"
           :key="item._id"
