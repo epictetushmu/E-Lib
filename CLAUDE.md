@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-E-Lib is a PHP 8.2 digital library management app (Hellenic Mediterranean University) built on a **custom MVC framework** (no Laravel/Symfony) with MongoDB as the sole datastore. It handles PDF book uploads, thumbnail generation, an in-browser PDF reader, JWT + session + CAS authentication, reviews, and an admin panel.
+E-Lib is a PHP 8.4 digital library management app (Hellenic Mediterranean University) built on a **custom MVC framework** (no Laravel/Symfony) with MongoDB as the sole datastore. It handles PDF book uploads, thumbnail generation, an in-browser PDF reader, JWT + session + CAS authentication, reviews, and an admin panel.
 
 ## Commands
 
@@ -36,7 +36,7 @@ npm run lint:fix                       # ESLint autofix
 
 `composer run check` runs PHPUnit: `tests/Unit/` (mocked collaborators via `tests/Support/*TestCase.php`) and `tests/Integration/` (models against a real MongoDB, each test in its own throwaway database — for what mocks can't check: upserts, unique `_id`s, aggregations on 4.4). Integration tests are skipped unless `MONGO_TEST_URI` is set — deliberately not `MONGO_URI`, so a local `.env` pointing at Atlas is never touched; locally: `docker run -d --rm -p 27099:27017 mongo:4.4` then `MONGO_TEST_URI=mongodb://127.0.0.1:27099 composer test`. CI sets it (`lint.yml`). Query logic belongs in an integration test; mocks are for service-level branching.
 
-Nix users: `shell.nix` provides a PHP 8.2 environment with the exact extensions the app needs (mongodb, imagick, gd, etc.) plus poppler-utils/imagemagick for the thumbnail pipeline — no local MongoDB is included, the shell expects `MONGO_URI` to point at Atlas.
+Nix users: `shell.nix` provides a PHP 8.4 environment with the exact extensions the app needs (mongodb, imagick, gd, etc.) plus poppler-utils/imagemagick for the thumbnail pipeline — no local MongoDB is included, the shell expects `MONGO_URI` to point at Atlas.
 
 ## Architecture
 

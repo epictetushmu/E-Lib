@@ -21,7 +21,7 @@ class FriendServiceTest extends ServiceTestCase
     private function makeLibraryService(bool $areFriends, array $friend): FriendService
     {
         $friendships = $this->createMock(Friendships::class);
-        $friendships->method('areFriends')->with(self::USER, self::FRIEND)->willReturn($areFriends);
+        $friendships->expects($this->atLeastOnce())->method('areFriends')->with(self::USER, self::FRIEND)->willReturn($areFriends);
         $users = $this->createMock(Users::class);
         $users->method('getUserById')->willReturn($friend);
         $books = $this->createMock(Books::class);

@@ -1,11 +1,11 @@
 { pkgs ? import <nixpkgs> { } }:
 
 let
-  # PHP 8.2 (matches Dockerfile) with the extensions E-Lib actually needs:
+  # PHP 8.4 (matches Dockerfile) with the extensions E-Lib actually needs:
   # mongodb + curl + openssl for the MongoDB/API layer, gd/imagick/exif for
   # thumbnails, zip for archive handling, pcntl for CLI scripts, mbstring for
   # string handling, and the always-on core exts check-system.php probes for.
-  php = pkgs.php82.buildEnv {
+  php = pkgs.php84.buildEnv {
     extensions = { enabled, all }:
       enabled ++ (with all; [
         mongodb

@@ -4,7 +4,7 @@
     "type": "project",
     "license": "MIT",
     "require": {
-        "php": ">=8.0",
+        "php": ">=8.4",
         "ext-openssl": "*",
         "mongodb/mongodb": "^2.0",
         "guzzlehttp/guzzle": "^8.8",
@@ -33,7 +33,7 @@
     "require-dev": {
         "squizlabs/php_codesniffer": "^4.0",
         "phpstan/phpstan": "^2.4",
-        "phpunit/phpunit": "^10"
+        "phpunit/phpunit": "^13"
     },
     "scripts": {
         "lint": "phpcs",
