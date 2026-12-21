@@ -8,6 +8,7 @@ import { useAnnotations } from '@/composables/reader/useAnnotations'
 import { clientPointToPdf, clientRectToPdf, mergeLineRects } from '@/composables/reader/pdfGeometry'
 import { getSavedPanelWidth, setSavedPanelWidth, useReaderPersistence } from '@/composables/reader/useReaderPersistence'
 import { useToast } from '@/composables/useToast'
+import { useAuthStore } from '@/stores/auth'
 import * as booksApi from '@/api/books'
 import * as friendsApi from '@/api/friends'
 import type { Book } from '@/types/book'
@@ -21,6 +22,7 @@ const NoteContent = defineAsyncComponent(() => import('@/components/NoteContent.
 
 const route = useRoute()
 const toast = useToast()
+const auth = useAuthStore()
 const bookId = route.params.id as string
 
 const persistence = useReaderPersistence(bookId)
@@ -101,10 +103,59 @@ const noteText = ref('')
 
 const zoomPercent = computed(() => Math.round(zoomRotate.scale.value * 100))
 
+/* Reading progress: on the server for signed-in readers (Home's "Continue reading"), in this browser for guests. */
+const PROGRESS_SAVE_DELAY = 2000
+// Off until the reader has jumped to the saved page, so opening the book doesn't save page 1 over it.
+let progressReady = false
+let progressTimer: ReturnType<typeof setTimeout> | undefined
+let lastSavedPage = 0
+
+function flushProgress() {
+  clearTimeout(progressTimer)
+  const page = pdf.currentPage.value
+  const total = pdf.numPages.value
+  if (!progressReady || !auth.isAuthenticated || !total || page === lastSavedPage) return
+  lastSavedPage = page
+  booksApi.saveProgress(bookId, { page, total_pages: total }).catch(() => {
+    lastSavedPage = 0 // try again on the next page turn
+  })
+}
+
+function flushProgressWhenHidden() {
+  if (document.visibilityState === 'hidden') flushProgress()
+}
+
+function trackProgress() {
+  if (!progressReady) return
+  if (!auth.isAuthenticated) {
+    persistence.setSavedPage(pdf.currentPage.value)
+    return
+  }
+  clearTimeout(progressTimer)
+  progressTimer = setTimeout(flushProgress, PROGRESS_SAVE_DELAY)
+}
+
+/** From here on page turns are saved; the page the book opened at isn't sent again until the reader moves. */
+function startTrackingProgress(openedAt: number) {
+  lastSavedPage = openedAt
+  progressReady = true
+  trackProgress() // a page turned while the book was opening
+}
+
 watch(pdf.currentPage, (page) => {
   pageInput.value = page
-  persistence.setSavedPage(page)
+  trackProgress()
 })
+
+async function savedStartPage(): Promise<number | null> {
+  if (!auth.isAuthenticated) return persistence.getSavedPage()
+  try {
+    const { data } = await booksApi.getProgress(bookId)
+    return isApiSuccess(data) ? (data.data?.page ?? null) : null
+  } catch {
+    return null
+  }
+}
 
 async function applyZoom(action: () => void) {
   action()
@@ -385,7 +436,9 @@ function handleKeydown(event: KeyboardEvent) {
 onMounted(async () => {
   document.addEventListener('keydown', handleKeydown)
   document.addEventListener('pointerdown', handleDocumentPointerDown)
+  document.addEventListener('visibilitychange', flushProgressWhenHidden)
   pdf.setContainer(pagesContainer.value)
+  const savedPage = savedStartPage()
   // Title is decoration for the toolbar; the reader still works if this fails.
   booksApi
     .getBook(bookId)
@@ -409,15 +462,23 @@ onMounted(async () => {
   }
 
   // ?page=N (e.g. a content-search hit) wins over the last-read page.
-  const startPage = Number(route.query.page) || persistence.getSavedPage()
+  const startPage = Number(route.query.page) || (await savedPage)
   if (startPage && startPage >= 1 && startPage <= pdf.numPages.value) {
-    setTimeout(() => pdf.goToPage(startPage), 400)
+    setTimeout(() => {
+      pdf.goToPage(startPage)
+      startTrackingProgress(startPage)
+    }, 400)
+  } else {
+    // Nothing saved yet: opening the book saves page 1, so it shows under Home's "Continue reading".
+    startTrackingProgress(0)
   }
 })
 
 onBeforeUnmount(() => {
+  flushProgress()
   document.removeEventListener('keydown', handleKeydown)
   document.removeEventListener('pointerdown', handleDocumentPointerDown)
+  document.removeEventListener('visibilitychange', flushProgressWhenHidden)
   pdf.destroy()
 })
 </script>

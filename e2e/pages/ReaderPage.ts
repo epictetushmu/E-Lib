@@ -1,4 +1,4 @@
-import type { Locator, Page } from '@playwright/test';
+import type { Locator, Page, Response } from '@playwright/test';
 import { BasePage } from './BasePage';
 
 /**
@@ -81,6 +81,16 @@ export class ReaderPage extends BasePage {
   /** A run of selectable text on the page, by its content. */
   pageLine(text: string): Locator {
     return this.page.locator('.textLayer span', { hasText: text }).first();
+  }
+
+  /** Resolves once the reader has saved `pageNumber` as the signed-in user's page (debounced after a page turn). */
+  waitForProgressSave(pageNumber: number): Promise<Response> {
+    return this.page.waitForResponse(
+      (res) =>
+        res.request().method() === 'PUT' &&
+        /\/api\/v1\/books\/[0-9a-f]{24}\/progress$/.test(res.url()) &&
+        res.request().postDataJSON()?.page === pageNumber,
+    );
   }
 
   async goToPage(pageNumber: number): Promise<void> {

@@ -12,7 +12,7 @@ consumes it via environment variables. See "Admin-gated tests" below.
 ```
 e2e/
   tests/            # *.spec.ts files, grouped by feature (auth/, books/, profile/, navigation/,
-                     # reader/ — search, navigation, highlights & notes, rich notes, diagrams;
+                     # reader/ — search, navigation, highlights & notes, rich notes, diagrams, progress;
                      # lending/ — lent PDFs, physical books, waitlist, renewals, admin Loans page)
   pages/            # Page Objects — one class per page/component, DOM details live here only
   fixtures/         # Custom Playwright fixtures (registeredUser, adminCredentials,

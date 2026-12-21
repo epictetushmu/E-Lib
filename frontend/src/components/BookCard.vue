@@ -1,11 +1,21 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import type { RouteLocationRaw } from 'vue-router'
 import type { Book } from '@/types/book'
 import { idToString } from '@/types/book'
 import { thumbnailUrl } from '@/api/books'
 import { onThumbnailError } from '@/utils/dom'
 
-const props = defineProps<{ book: Book; removable?: boolean }>()
+const props = defineProps<{
+  book: Book
+  removable?: boolean
+  /** Where the card goes; defaults to the book's page. */
+  to?: RouteLocationRaw
+  /** Reading progress, shown as a bar under the details. */
+  progress?: { page: number; total: number }
+  /** Text of the call to action at the bottom. */
+  linkLabel?: string
+}>()
 const emit = defineEmits<{ remove: [] }>()
 
 const id = computed(() => idToString(props.book._id))
@@ -15,7 +25,7 @@ const extraCategoryCount = computed(() => Math.max((props.book.categories?.lengt
 </script>
 
 <template>
-  <RouterLink :to="`/books/${id}`" class="book-card" :data-testid="`book-card-${id}`">
+  <RouterLink :to="to ?? `/books/${id}`" class="book-card" :data-testid="`book-card-${id}`">
     <button
       v-if="removable"
       type="button"
@@ -35,7 +45,16 @@ const extraCategoryCount = computed(() => Math.max((props.book.categories?.lengt
         <span v-for="category in visibleCategories" :key="category" class="badge">{{ category }}</span>
         <span v-if="extraCategoryCount > 0" class="badge">+{{ extraCategoryCount }} more</span>
       </div>
-      <span class="view-link">View details</span>
+      <template v-if="progress">
+        <progress
+          class="progress"
+          :value="progress.page"
+          :max="progress.total"
+          :aria-label="`Read to page ${progress.page} of ${progress.total}`"
+        ></progress>
+        <p class="progress-label">Page {{ progress.page }} of {{ progress.total }}</p>
+      </template>
+      <span class="view-link">{{ linkLabel ?? 'View details' }}</span>
     </div>
   </RouterLink>
 </template>
