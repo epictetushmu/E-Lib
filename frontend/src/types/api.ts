@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { t } from '@/i18n'
 
 export interface ApiSuccess<T> {
   status: 'success'
@@ -17,7 +18,7 @@ export function isApiSuccess<T>(response: ApiResponse<T>): response is ApiSucces
 }
 
 /** Extracts a human-readable message from an ApiError's `message` field. */
-export function apiErrorMessage(error: ApiError, fallback = 'Something went wrong'): string {
+export function apiErrorMessage(error: ApiError, fallback = t('common.somethingWentWrong')): string {
   if (typeof error.message === 'string') {
     return error.message
   }

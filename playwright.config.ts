@@ -37,6 +37,8 @@ export default defineConfig({
     // CI serves the app over HTTPS through Caddy with its own local CA (see playwright.yml); only trust that
     // for localhost, never for a real host.
     ignoreHTTPSErrors: /^https:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//.test(`${baseURL}/`),
+    // The SPA picks Greek for an `el` browser; selectors use the English strings, so pin the locale.
+    locale: 'en-US',
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
   },

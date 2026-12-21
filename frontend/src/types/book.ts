@@ -79,17 +79,6 @@ export interface LoanRecord {
   status: 'active' | 'expired' | 'reserved' | 'not_collected' | 'cancelled' | 'out' | 'overdue' | 'returned'
 }
 
-export const LOAN_STATUS_LABELS: Record<LoanRecord['status'], string> = {
-  active: 'Reading (PDF)',
-  expired: 'Ended',
-  reserved: 'Held for pickup',
-  not_collected: 'Not picked up',
-  cancelled: 'Cancelled',
-  out: 'On loan',
-  overdue: 'Overdue',
-  returned: 'Returned',
-}
-
 /** One option of a catalog filter, with how many books picking it would give. */
 export interface FacetOption {
   value: string
