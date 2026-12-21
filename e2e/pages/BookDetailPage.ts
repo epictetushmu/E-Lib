@@ -17,6 +17,11 @@ export class BookDetailPage extends BasePage {
   readonly reviewComment: Locator;
   readonly submitReview: Locator;
 
+  // "Cite" dialog
+  readonly citeButton: Locator;
+  readonly citeDialog: Locator;
+  readonly citeOutput: Locator;
+
   // Lending panel (lent PDFs and physical books)
   readonly loanPanel: Locator;
   readonly borrowButton: Locator;
@@ -47,6 +52,10 @@ export class BookDetailPage extends BasePage {
     // 'Submit Review' for a new review, 'Update Review' when editing the user's existing one.
     this.submitReview = this.reviewForm.getByRole('button', { name: /^(Submit|Update) Review$/ });
 
+    this.citeButton = page.getByTestId('cite-button');
+    this.citeDialog = page.getByTestId('cite-dialog');
+    this.citeOutput = page.getByTestId('cite-output');
+
     this.loanPanel = page.getByTestId('loan-panel');
     this.borrowButton = page.getByTestId('borrow-button');
     this.reserveButton = page.getByTestId('reserve-button');
@@ -73,6 +82,11 @@ export class BookDetailPage extends BasePage {
   /** A physical book's call number, drawn as a spine label. */
   spineLabel(callNumber: string): Locator {
     return this.page.getByLabel(`Shelf ${callNumber}`);
+  }
+
+  /** Picks a format in the open Cite dialog. */
+  async citeFormat(format: 'APA' | 'BibTeX' | 'RIS'): Promise<void> {
+    await this.citeDialog.getByRole('radio', { name: format }).check();
   }
 
   reviewWithText(text: string): Locator {

@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "typecheck": "vue-tsc --noEmit",
     "lint": "eslint .",
-    "lint:fix": "eslint . --fix"
+    "lint:fix": "eslint . --fix",
+    "test": "node scripts/citation-check.ts"
   },
   "dependencies": {
     "@vscode/markdown-it-katex": "^1.1.2",
