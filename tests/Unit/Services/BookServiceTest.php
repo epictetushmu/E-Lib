@@ -567,9 +567,7 @@ class BookServiceTest extends ServiceTestCase
         $this->assertFalse($service->editReply('0123456789abcdef01234567', 'not-the-author', 'Edited'));
     }
 
-    /**
-     * @dataProvider invalidProgressProvider
-     */
+    #[DataProvider('invalidProgressProvider')]
     public function testSaveProgressRejectsBadPagesBeforeTouchingTheDatabase(mixed $page, mixed $total): void
     {
         $books = $this->createMock(Books::class);
@@ -594,9 +592,7 @@ class BookServiceTest extends ServiceTestCase
         ];
     }
 
-    /**
-     * @dataProvider unreadableBookProvider
-     */
+    #[DataProvider('unreadableBookProvider')]
     public function testSaveProgressRefusesBooksTheUserCannotRead(?array $book): void
     {
         $books = $this->createMock(Books::class);
