@@ -16,6 +16,7 @@ import SpineLabel from '@/components/SpineLabel.vue'
 import { shortDate } from '@/utils/date'
 import ReviewList from '@/components/ReviewList.vue'
 import ReviewForm from '@/components/ReviewForm.vue'
+import CiteDialog from '@/components/CiteDialog.vue'
 
 const route = useRoute()
 const auth = useAuthStore()
@@ -31,6 +32,7 @@ const saving = ref(false)
 const saved = ref(false)
 const downloading = ref(false)
 
+const bookUrl = `${location.origin}/books/${bookId}`
 const cover = computed(() => book.value?.thumbnail || booksApi.thumbnailUrl(bookId))
 const loan = computed(() => book.value?.loan ?? null)
 const isPhysical = computed(() => book.value?.file_type === 'physical')
@@ -404,6 +406,7 @@ onMounted(async () => {
             <p v-if="book.publisher"><strong>Publisher:</strong> {{ book.publisher }}</p>
           </div>
         </div>
+        <CiteDialog :book="book" :url="bookUrl" />
 
         <hr />
         <!-- Keyed so the form re-initialises from myReview once reviews load or a new review is saved. -->

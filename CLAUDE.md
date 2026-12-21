@@ -28,6 +28,7 @@ cd frontend && npm run build           # vue-tsc typecheck + build to public/dis
 cd frontend && npm run typecheck       # vue-tsc --noEmit only
 cd frontend && npm run lint            # ESLint (eslint-plugin-vue "essential" + typescript-eslint) on frontend/src
 cd frontend && npm run lint:fix        # ESLint autofix
+cd frontend && npm test                # node assert self-check of src/utils/citation.ts (APA/BibTeX/RIS; no test framework)
 
 npm install                            # install e2e tooling deps (repo root — separate package.json from frontend/)
 npm run lint                           # ESLint (typescript-eslint + eslint-plugin-playwright) on e2e/ + playwright.config.ts
