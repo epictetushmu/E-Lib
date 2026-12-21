@@ -14,3 +14,7 @@ parameters:
             message: '#^Call to an undefined static method MongoDB\\BSON\\Binary::fromVector\(\)\.$#'
             path: App/Services/ContentSearchService.php
             reportUnmatched: false
+        -
+            # ApiRouter dispatches with the route's regex capture groups as arguments; PHPStan can't count them.
+            identifier: arguments.count
+            path: App/Router/ApiRouter.php
