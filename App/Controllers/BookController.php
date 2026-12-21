@@ -586,7 +586,7 @@ class BookController
         unset($book);
         // Log plain text searches only (logSearch skips an empty q): paging, filtering and re-sorting re-run a
         // search, and a filtered result count would say nothing about whether the library has the book.
-        $refined = $result['page'] !== 1 || ($_GET['sort'] ?? 'title') !== 'title'
+        $refined = AuthenticatedUser::isAdmin() || $result['page'] !== 1 || ($_GET['sort'] ?? 'title') !== 'title'
             || array_intersect_key($_GET, array_flip(['category', 'format', 'author', 'year_from', 'year_to'])) !== [];
         if (!$refined) {
             $this->statsService->logSearch('catalog', is_string($_GET['q'] ?? null) ? $_GET['q'] : '', $result['total']);
@@ -611,7 +611,9 @@ class BookController
         }
 
         $results = $this->contentSearchService->search($query, !AuthenticatedUser::isAdmin());
-        $this->statsService->logSearch('content', $query, count($results));
+        if (!AuthenticatedUser::isAdmin()) {
+            $this->statsService->logSearch('content', $query, count($results));
+        }
         foreach ($results as &$result) {
             unset($result['book']['pdf_path'], $result['book']['file_path'], $result['book']['reviews']);
             BookDisplayHelper::applyThumbnailForApi($result['book']);

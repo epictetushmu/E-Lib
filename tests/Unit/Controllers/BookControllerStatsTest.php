@@ -84,4 +84,18 @@ class BookControllerStatsTest extends TestCase
 
         $this->controller($stats, $books)->catalog();
     }
+
+    public function testAdminSearchesAreNotLogged(): void
+    {
+        $_SESSION = ['user_id' => 'aaaaaaaaaaaaaaaaaaaaaaa1', 'isAdmin' => true];
+        $_GET = ['q' => 'Euclid'];
+        $books = $this->createMock(BookService::class);
+        $books->method('catalog')->willReturn([
+            'books' => [], 'total' => 0, 'page' => 1, 'pageSize' => 24, 'facets' => [], 'years' => null,
+        ]);
+        $stats = $this->createMock(StatsService::class);
+        $stats->expects($this->never())->method('logSearch');
+
+        $this->controller($stats, $books)->catalog();
+    }
 }

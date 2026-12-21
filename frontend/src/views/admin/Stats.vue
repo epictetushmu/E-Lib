@@ -29,7 +29,7 @@ interface Row {
 }
 
 const books = (rows: BookCount[]): Row[] =>
-  rows.map((r) => ({ label: r.title ?? 'Deleted book', to: r.title === null ? undefined : `/books/${r.book_id}`, count: r.count }))
+  rows.map((r) => ({ label: r.title, to: `/books/${r.book_id}`, count: r.count }))
 const queries = (rows: QueryCount[]): Row[] => rows.map((r) => ({ label: r.query, count: r.count }))
 
 /** The four ranked lists, each drawn the same way: label, count, and a bar relative to the list's top entry. */

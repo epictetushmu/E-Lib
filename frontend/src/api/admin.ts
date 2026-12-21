@@ -112,8 +112,7 @@ export function getLoans() {
 
 export interface BookCount {
   book_id: string
-  /** null when the book has since been deleted */
-  title: string | null
+  title: string
   count: number
 }
 
