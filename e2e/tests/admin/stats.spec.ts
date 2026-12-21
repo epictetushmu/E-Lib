@@ -14,11 +14,15 @@ test.describe('Statistics (/admin/stats)', () => {
     expect(response.status()).toBe(403);
   });
 
-  test('a search that finds nothing shows up under "Searches with no results"', async ({ adminPage, request }) => {
+  test('a search that finds nothing shows up under "Searches with no results"', async ({ adminPage, playwright, baseURL }) => {
     // Queries are logged lowercased, so search in lowercase to find it verbatim on the page.
     const query = `zz-no-such-book-${uniqueSuffix()}`;
-    const search = await request.get('/api/v1/catalog', { params: { q: query } });
+    // A fresh context: the shared `request` fixture carries the admin session adminPage logged in with,
+    // and admins' own searches aren't logged.
+    const reader = await playwright.request.newContext({ baseURL });
+    const search = await reader.get('/api/v1/catalog', { params: { q: query } });
     expect(search.ok()).toBeTruthy();
+    await reader.dispose();
 
     const dashboard = new DashboardPage(adminPage);
     await dashboard.open();
