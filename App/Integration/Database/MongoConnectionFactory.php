@@ -30,7 +30,7 @@ class MongoConnectionFactory
      * URI options. Atlas works with the OS trust store — do not set tlsCAFile unless you must
      * (e.g. corporate proxy). MONGO_CERT_FILE is ignored here on purpose; use MONGO_TLS_CA_FILE only if needed.
      *
-     * @return array<string, int|string>
+     * @return array{authSource: string, serverSelectionTimeoutMS: int, connectTimeoutMS: int, tlsCAFile?: string}
      */
     private static function uriOptionsFromEnv(): array
     {
