@@ -33,7 +33,7 @@
     "require-dev": {
         "squizlabs/php_codesniffer": "^4.0",
         "phpstan/phpstan": "^2.4",
-        "phpunit/phpunit": "^10"
+        "phpunit/phpunit": "^13"
     },
     "scripts": {
         "lint": "phpcs",
