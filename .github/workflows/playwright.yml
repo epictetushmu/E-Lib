@@ -79,7 +79,7 @@ jobs:
           API_BASE_URL=http://localhost:8000/
           MONGO_URI=mongodb://localhost:27017
           DATABASE_NAME=LibraryDb
-          JWT_SECRET_KEY=ci-e2e-secret
+          JWT_SECRET_KEY=ci-e2e-secret-at-least-32-bytes-long
           CAS_SERVER_URL=https://auth.example.com/cas
           EOL
 
