@@ -54,7 +54,7 @@ class EmailService
             $this->mailer->addAddress($supportEmail);
 
             // Add any attachments
-            if (!empty($attachments) && is_array($attachments)) {
+            if (!empty($attachments)) {
                 foreach ($attachments as $attachment) {
                     if (isset($attachment['path']) && file_exists($attachment['path'])) {
                         $filename = $attachment['filename'] ?? basename($attachment['path']);
