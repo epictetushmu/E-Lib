@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, reactive, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import * as adminApi from '@/api/admin'
 import { isApiSuccess, apiErrorMessage, requestErrorMessage, type ApiError } from '@/types/api'
 import type { Book } from '@/types/book'
@@ -12,6 +13,7 @@ import CategoryPicker from '@/components/CategoryPicker.vue'
 import { useContentSearchEnabled } from '@/composables/useContentSearchEnabled'
 
 const toast = useToast()
+const { t, n: formatNumber } = useI18n()
 
 const books = ref<Book[]>([])
 const loading = ref(true)
@@ -29,7 +31,7 @@ async function loadBooks() {
     // Newest first: the books an admin just uploaded are the ones they're most likely to fix up.
     books.value = isApiSuccess(body) ? [...body.data].sort((a, b) => addedAt(b) - addedAt(a)) : []
   } catch {
-    loadError.value = "Couldn't load the catalogue. Check that the server is running, then try again."
+    loadError.value = t('admin.dashboard.loadError')
   } finally {
     loading.value = false
   }
@@ -55,15 +57,15 @@ const filterTests: Record<Filter, (book: Book) => boolean> = {
 const filters = computed(() =>
   (
     [
-      ['all', 'All'],
-      ['public', 'Public'],
-      ['draft', 'Drafts'],
-      ['featured', 'Featured'],
-      ['locked', 'Downloads off'],
+      ['all', 'admin.shared.all'],
+      ['public', 'admin.shared.public'],
+      ['draft', 'admin.dashboard.filters.drafts'],
+      ['featured', 'admin.shared.featured'],
+      ['locked', 'admin.dashboard.filters.locked'],
     ] as const
   ).map(([key, label]) => ({
     key,
-    label,
+    label: t(label),
     count: books.value.filter(filterTests[key]).length,
   })),
 )
@@ -113,18 +115,18 @@ function indexLabel(book: Book): string {
   // Nothing indexes books while content search is off, so "waiting" labels would never clear.
   if (!contentSearchEnabled.value) return ''
   // The worker only extracts text from PDFs; books uploaded before file_extension existed are PDFs.
-  if ((book.file_extension ?? 'pdf').toLowerCase() !== 'pdf') return 'Not searchable: only PDFs are indexed'
+  if ((book.file_extension ?? 'pdf').toLowerCase() !== 'pdf') return t('admin.dashboard.index.notPdf')
   switch (book.index_status) {
     case 'done':
       return ''
     case 'failed':
-      return 'Not searchable: indexing failed'
+      return t('admin.dashboard.index.failed')
     case 'no_text':
-      return 'Not searchable: no text layer (scanned PDF)'
+      return t('admin.dashboard.index.noText')
     case 'indexing':
-      return 'Indexing for search…'
+      return t('admin.dashboard.index.indexing')
     default:
-      return 'Waiting to be indexed for search'
+      return t('admin.dashboard.index.waiting')
   }
 }
 
@@ -140,12 +142,12 @@ async function toggleStatus(book: Book) {
     const response = await adminApi.updateBook(id, { status: nextStatus })
     if (isApiSuccess(response.data)) {
       book.status = nextStatus
-      toast.success(`Status updated to ${nextStatus}`)
+      toast.success(t('admin.dashboard.statusUpdated', { status: t(`admin.shared.${nextStatus}`) }))
     } else {
-      toast.error(apiErrorMessage(response.data as ApiError, 'Failed to update status'))
+      toast.error(apiErrorMessage(response.data as ApiError, t('admin.dashboard.statusFailed')))
     }
   } catch {
-    toast.error('An error occurred while updating status.')
+    toast.error(t('admin.dashboard.statusError'))
   } finally {
     busyIds.value.delete(id)
   }
@@ -160,29 +162,29 @@ async function toggleFeatured(book: Book) {
     if (isApiSuccess(response.data)) {
       book.featured = next
     } else {
-      toast.error(apiErrorMessage(response.data as ApiError, 'Failed to update featured status'))
+      toast.error(apiErrorMessage(response.data as ApiError, t('admin.dashboard.featuredFailed')))
     }
   } catch {
-    toast.error('An error occurred while updating featured status.')
+    toast.error(t('admin.dashboard.featuredError'))
   } finally {
     busyIds.value.delete(id)
   }
 }
 
 async function handleDelete(book: Book) {
-  if (!confirm(`Delete "${book.title}"? This action can't be undone.`)) return
+  if (!confirm(t('admin.dashboard.confirmDelete', { title: book.title }))) return
   const id = idToString(book._id)
   busyIds.value.add(id)
   try {
     const response = await adminApi.deleteBook(id)
     if (isApiSuccess(response.data)) {
       books.value = books.value.filter((b) => idToString(b._id) !== id)
-      toast.success('Book deleted.')
+      toast.success(t('admin.dashboard.deleted'))
     } else {
-      toast.error(apiErrorMessage(response.data as ApiError, 'Delete failed'))
+      toast.error(apiErrorMessage(response.data as ApiError, t('admin.dashboard.deleteFailed')))
     }
   } catch {
-    toast.error('An error occurred while deleting.')
+    toast.error(t('admin.dashboard.deleteError'))
   } finally {
     busyIds.value.delete(id)
   }
@@ -211,7 +213,7 @@ function toggleSelectAll() {
 async function deleteSelected() {
   const targets = selectedVisible.value
   const n = targets.length
-  if (!n || !confirm(`Delete ${n} ${n === 1 ? 'book' : 'books'}? This action can't be undone.`)) return
+  if (!n || !confirm(t('admin.dashboard.confirmBulkDelete', n))) return
   bulkDeleting.value = true
   const ids = targets.map((b) => idToString(b._id))
   ids.forEach((id) => busyIds.value.add(id))
@@ -229,8 +231,8 @@ async function deleteSelected() {
     if (deleted.has(id)) selected.value.delete(id)
   })
   bulkDeleting.value = false
-  if (deleted.size) toast.success(`${deleted.size} ${deleted.size === 1 ? 'book' : 'books'} deleted.`)
-  if (deleted.size < n) toast.error(`${n - deleted.size} couldn't be deleted. They're still selected; try again.`)
+  if (deleted.size) toast.success(t('admin.dashboard.bulkDeleted', deleted.size))
+  if (deleted.size < n) toast.error(t('admin.dashboard.bulkFailed', n - deleted.size))
 }
 
 // --- Edit modal ---
@@ -331,14 +333,14 @@ async function submitEdit() {
     try {
       const { data: body } = await adminApi.addPhysicalBook(payload)
       if (isApiSuccess(body)) {
-        toast.success('Physical book added.')
+        toast.success(t('admin.dashboard.physicalAdded'))
         closeEdit()
         await loadBooks()
       } else {
-        editError.value = apiErrorMessage(body as ApiError, 'Could not add the book')
+        editError.value = apiErrorMessage(body as ApiError, t('admin.dashboard.addFailed'))
       }
     } catch (err) {
-      editError.value = requestErrorMessage(err, 'Could not add the book')
+      editError.value = requestErrorMessage(err, t('admin.dashboard.addFailed'))
     } finally {
       editSaving.value = false
     }
@@ -348,13 +350,13 @@ async function submitEdit() {
     const response = await adminApi.updateBook(id, payload)
     if (isApiSuccess(response.data)) {
       Object.assign(editing.value, payload)
-      toast.success('Book updated successfully.')
+      toast.success(t('admin.dashboard.updated'))
       closeEdit()
     } else {
-      editError.value = apiErrorMessage(response.data as ApiError, 'Update failed')
+      editError.value = apiErrorMessage(response.data as ApiError, t('admin.dashboard.updateFailed'))
     }
   } catch (err) {
-    editError.value = requestErrorMessage(err, 'An error occurred during update.')
+    editError.value = requestErrorMessage(err, t('admin.dashboard.updateError'))
   } finally {
     editSaving.value = false
   }
@@ -366,31 +368,32 @@ onMounted(loadBooks)
 <template>
   <div class="container admin-page" data-testid="dashboard-page">
     <header class="admin-header">
-      <h1 data-testid="dashboard-heading">Manage books</h1>
+      <h1 data-testid="dashboard-heading">{{ t('admin.dashboard.heading') }}</h1>
       <div class="header-actions">
-        <RouterLink to="/admin/loans" class="link-btn" data-testid="loans-link">Loans</RouterLink>
-        <RouterLink to="/admin/logs" class="link-btn">Server logs</RouterLink>
+        <RouterLink to="/admin/loans" class="link-btn" data-testid="loans-link">{{ t('admin.shared.loans') }}</RouterLink>
+        <RouterLink to="/admin/stats" class="link-btn" data-testid="stats-link">{{ t('admin.dashboard.statistics') }}</RouterLink>
+        <RouterLink to="/admin/logs" class="link-btn">{{ t('admin.dashboard.serverLogs') }}</RouterLink>
         <button type="button" class="btn btn-outline" data-testid="add-physical-button" @click="openNewPhysical">
-          Add physical book
+          {{ t('admin.dashboard.addPhysical') }}
         </button>
-        <RouterLink to="/admin/upload" class="btn btn-primary" data-testid="upload-pdf-link">Upload books</RouterLink>
+        <RouterLink to="/admin/upload" class="btn btn-primary" data-testid="upload-pdf-link">{{ t('admin.shared.uploadBooks') }}</RouterLink>
       </div>
     </header>
 
-    <div v-if="loading" class="spinner" role="status" aria-label="Loading books" data-testid="dashboard-loading"></div>
+    <div v-if="loading" class="spinner" role="status" :aria-label="t('admin.dashboard.loadingBooks')" data-testid="dashboard-loading"></div>
 
     <div v-else-if="loadError" class="state-message" data-testid="dashboard-error">
       <p>{{ loadError }}</p>
-      <button type="button" class="btn btn-outline" @click="loadBooks">Try again</button>
+      <button type="button" class="btn btn-outline" @click="loadBooks">{{ t('admin.dashboard.tryAgain') }}</button>
     </div>
 
     <div v-else-if="!books.length" class="state-message">
-      <p>No books in the catalogue yet. Upload a PDF to start the collection.</p>
-      <RouterLink to="/admin/upload" class="btn btn-primary">Upload books</RouterLink>
+      <p>{{ t('admin.dashboard.empty') }}</p>
+      <RouterLink to="/admin/upload" class="btn btn-primary">{{ t('admin.shared.uploadBooks') }}</RouterLink>
     </div>
 
     <template v-else>
-      <section class="collection" aria-label="Collection">
+      <section class="collection" :aria-label="t('admin.dashboard.collection')">
         <!-- Decorative overview of the same data as the summary and table, so it's hidden from assistive tech. -->
         <div class="shelf" aria-hidden="true">
           <button
@@ -412,7 +415,7 @@ onMounted(loadBooks)
         </div>
 
         <div class="toolbar">
-          <div class="filters" role="group" aria-label="Show books">
+          <div class="filters" role="group" :aria-label="t('admin.dashboard.showBooks')">
             <button
               v-for="f in filters"
               :key="f.key"
@@ -426,8 +429,8 @@ onMounted(loadBooks)
             </button>
           </div>
           <label class="search">
-            <span class="visually-hidden">Find a book by title or author</span>
-            <input v-model="query" type="search" placeholder="Find by title or author" />
+            <span class="visually-hidden">{{ t('admin.dashboard.findLabel') }}</span>
+            <input v-model="query" type="search" :placeholder="t('admin.dashboard.findPlaceholder')" />
           </label>
         </div>
       </section>
@@ -442,19 +445,19 @@ onMounted(loadBooks)
                     type="checkbox"
                     :checked="allVisibleSelected"
                     :indeterminate="selectedVisible.length > 0 && !allVisibleSelected"
-                    aria-label="Select all shown books"
+                    :aria-label="t('admin.dashboard.selectAllShown')"
                     data-testid="select-all-books"
                     @change="toggleSelectAll"
                   />
-                  Book
+                  {{ t('admin.shared.book') }}
                 </label>
               </th>
-              <th scope="col">Status</th>
-              <th scope="col"><span class="visually-hidden">Featured</span></th>
-              <th scope="col" class="num">Views</th>
-              <th scope="col" class="num">Downloads</th>
-              <th scope="col" class="num">Rating</th>
-              <th scope="col"><span class="visually-hidden">Actions</span></th>
+              <th scope="col">{{ t('common.status') }}</th>
+              <th scope="col"><span class="visually-hidden">{{ t('admin.shared.featured') }}</span></th>
+              <th scope="col" class="num">{{ t('admin.dashboard.views') }}</th>
+              <th scope="col" class="num">{{ t('admin.dashboard.downloads') }}</th>
+              <th scope="col" class="num">{{ t('admin.dashboard.rating') }}</th>
+              <th scope="col"><span class="visually-hidden">{{ t('admin.dashboard.actions') }}</span></th>
             </tr>
           </thead>
           <tbody>
@@ -471,7 +474,7 @@ onMounted(loadBooks)
                     type="checkbox"
                     class="select-book"
                     :checked="selected.has(idToString(book._id))"
-                    :aria-label="`Select ${book.title}`"
+                    :aria-label="t('admin.dashboard.selectBook', { title: book.title })"
                     :data-testid="`select-book-${idToString(book._id)}`"
                     @change="toggleSelected(idToString(book._id))"
                   />
@@ -486,14 +489,14 @@ onMounted(loadBooks)
                     <button
                       type="button"
                       class="book-title"
-                      title="Edit details"
+                      :title="t('admin.dashboard.editDetails')"
                       :data-testid="`edit-book-${idToString(book._id)}`"
                       @click="openEdit(book)"
                     >
                       <cite>{{ book.title }}</cite>
                     </button>
                     <span class="book-meta"
-                      >{{ book.author || 'Unknown author'
+                      >{{ book.author || t('admin.dashboard.unknownAuthor')
                       }}<template v-if="book.year">, {{ book.year }}</template></span
                     >
                     <span v-if="book.categories?.length" class="book-categories">{{ book.categories.join(', ') }}</span>
@@ -514,25 +517,25 @@ onMounted(loadBooks)
                   class="status-chip"
                   :class="book.status === 'public' ? 'is-public' : 'is-draft'"
                   :title="
-                    book.status === 'public' ? 'Public. Select to move back to drafts.' : 'Draft. Select to publish.'
+                    book.status === 'public' ? t('admin.dashboard.publicHint') : t('admin.dashboard.draftHint')
                   "
                   :disabled="isBusy(idToString(book._id))"
                   :data-testid="`status-toggle-${idToString(book._id)}`"
                   @click="toggleStatus(book)"
                 >
-                  {{ book.status === 'public' ? 'Public' : 'Draft' }}
+                  {{ book.status === 'public' ? t('admin.shared.public') : t('admin.shared.draft') }}
                 </button>
               </td>
               <td class="featured-cell">
                 <button
                   type="button"
                   class="star"
-                  aria-label="Featured"
+                  :aria-label="t('admin.shared.featured')"
                   :aria-pressed="!!book.featured"
                   :title="
                     book.featured
-                      ? 'Featured on the home page. Select to remove.'
-                      : 'Select to feature on the home page.'
+                      ? t('admin.dashboard.featuredOnHint')
+                      : t('admin.dashboard.featuredOffHint')
                   "
                   :disabled="isBusy(idToString(book._id))"
                   :data-testid="`featured-toggle-${idToString(book._id)}`"
@@ -545,25 +548,25 @@ onMounted(loadBooks)
               </td>
               <td class="num">{{ book.views || '–' }}</td>
               <td class="num">
-                <span v-if="book.file_type === 'physical'" class="locked" title="Physical book on the library shelves"
-                  >Shelf</span
+                <span v-if="book.file_type === 'physical'" class="locked" :title="t('admin.dashboard.shelfHint')"
+                  >{{ t('admin.dashboard.shelf') }}</span
                 >
-                <span v-else-if="book.downloadable === false" class="locked" title="Downloads are turned off for this book"
-                  >Off</span
+                <span v-else-if="book.downloadable === false" class="locked" :title="t('admin.dashboard.downloadsOffHint')"
+                  >{{ t('admin.dashboard.off') }}</span
                 >
                 <template v-else>{{ book.downloads || '–' }}</template>
               </td>
               <td class="num">
                 <template v-if="book.review_count">
-                  {{ book.average_rating?.toFixed(1) }}
+                  {{ formatNumber(book.average_rating ?? 0, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) }}
                   <span class="reviews"
-                    >{{ book.review_count }} {{ book.review_count === 1 ? 'review' : 'reviews' }}</span
+                    >{{ t('admin.dashboard.reviewCount', book.review_count) }}</span
                   >
                 </template>
                 <span v-else class="none">–</span>
               </td>
               <td class="actions-cell">
-                <RouterLink :to="`/read/${idToString(book._id)}`" class="link-btn">Preview</RouterLink>
+                <RouterLink :to="`/read/${idToString(book._id)}`" class="link-btn">{{ t('admin.dashboard.preview') }}</RouterLink>
                 <button
                   type="button"
                   class="link-btn danger"
@@ -571,23 +574,23 @@ onMounted(loadBooks)
                   :data-testid="`delete-book-${idToString(book._id)}`"
                   @click="handleDelete(book)"
                 >
-                  Delete
+                  {{ t('common.delete') }}
                 </button>
               </td>
             </tr>
             <tr v-if="!visibleBooks.length" class="no-match">
               <td colspan="7">
-                No books match these filters.
-                <button type="button" class="link-btn" @click="clearFilters">Show all books</button>
+                {{ t('admin.dashboard.noMatch') }}
+                <button type="button" class="link-btn" @click="clearFilters">{{ t('admin.dashboard.showAll') }}</button>
               </td>
             </tr>
           </tbody>
         </table>
       </div>
 
-      <div v-if="selectedVisible.length" class="bulk-bar" role="region" aria-label="Selected books">
-        <span class="bulk-count">{{ selectedVisible.length }} selected</span>
-        <button type="button" class="link-btn" @click="selected.clear()">Clear</button>
+      <div v-if="selectedVisible.length" class="bulk-bar" role="region" :aria-label="t('admin.dashboard.selectedBooks')">
+        <span class="bulk-count">{{ t('admin.dashboard.selectedCount', selectedVisible.length) }}</span>
+        <button type="button" class="link-btn" @click="selected.clear()">{{ t('admin.dashboard.clear') }}</button>
         <button
           type="button"
           class="btn bulk-delete"
@@ -595,64 +598,64 @@ onMounted(loadBooks)
           data-testid="bulk-delete-button"
           @click="deleteSelected"
         >
-          {{ bulkDeleting ? 'Deleting…' : `Delete ${selectedVisible.length} ${selectedVisible.length === 1 ? 'book' : 'books'}` }}
+          {{ bulkDeleting ? t('admin.dashboard.deleting') : t('admin.dashboard.deleteN', selectedVisible.length) }}
         </button>
       </div>
     </template>
 
     <div v-if="editing" class="modal-overlay" @click.self="closeEdit">
       <div class="modal-panel card" role="dialog" aria-modal="true" aria-labelledby="edit-book-heading">
-        <h2 id="edit-book-heading">{{ isNewPhysical ? 'Add physical book' : 'Edit Book' }}</h2>
+        <h2 id="edit-book-heading">{{ isNewPhysical ? t('admin.dashboard.addPhysical') : t('admin.dashboard.editBook') }}</h2>
         <p v-if="editError" class="alert alert-danger">{{ editError }}</p>
         <form @submit.prevent="submitEdit">
           <div class="form-grid">
             <div class="form-field">
-              <label for="edit-title">Title</label>
+              <label for="edit-title">{{ t('common.title') }}</label>
               <input id="edit-title" v-model="editForm.title" type="text" required />
             </div>
             <div class="form-field">
-              <label for="edit-author">Author</label>
+              <label for="edit-author">{{ t('common.author') }}</label>
               <input id="edit-author" v-model="editForm.author" type="text" />
             </div>
             <div class="form-field span-2">
-              <label for="edit-description">Description</label>
+              <label for="edit-description">{{ t('common.description') }}</label>
               <textarea id="edit-description" v-model="editForm.description" rows="3"></textarea>
               <small v-if="editLookedUp" class="text-muted">
-                Empty fields were filled from Google Books / Open Library. Check they match this book before saving.
+                {{ t('admin.dashboard.lookedUp') }}
               </small>
             </div>
             <div class="form-field">
-              <label for="edit-year">Year</label>
+              <label for="edit-year">{{ t('common.year') }}</label>
               <input id="edit-year" v-model="editForm.year" type="text" inputmode="numeric" />
             </div>
             <div class="form-field">
-              <label for="edit-status">Status</label>
+              <label for="edit-status">{{ t('common.status') }}</label>
               <select id="edit-status" v-model="editForm.status">
-                <option value="draft">Draft</option>
-                <option value="public">Public</option>
+                <option value="draft">{{ t('admin.shared.draft') }}</option>
+                <option value="public">{{ t('admin.shared.public') }}</option>
               </select>
             </div>
             <div class="form-field">
-              <label for="edit-isbn">ISBN</label>
+              <label for="edit-isbn">{{ t('common.isbn') }}</label>
               <input
                 id="edit-isbn"
                 v-model="editForm.isbn"
                 type="text"
                 @change="isNewPhysical && editing && prefillEdit(editing)"
               />
-              <small v-if="isNewPhysical" class="text-muted">Fills empty fields from Google Books / Open Library.</small>
+              <small v-if="isNewPhysical" class="text-muted">{{ t('admin.dashboard.isbnLookupHint') }}</small>
             </div>
             <div v-if="!isNewPhysical" class="form-field checkbox-field">
-              <label><input v-model="editForm.featured" type="checkbox" /> Featured</label>
+              <label><input v-model="editForm.featured" type="checkbox" /> {{ t('admin.shared.featured') }}</label>
             </div>
             <div v-if="!editIsPhysical" class="form-field checkbox-field">
               <label
                 ><input v-model="editForm.downloadable" type="checkbox" data-testid="edit-downloadable-checkbox" />
-                Downloadable</label
+                {{ t('admin.dashboard.downloadable') }}</label
               >
             </div>
             <div class="form-field">
-              <label for="edit-loan-copies">{{ editIsPhysical ? 'Copies on the shelf' : 'Copies to lend' }}</label>
+              <label for="edit-loan-copies">{{ editIsPhysical ? t('admin.dashboard.copiesOnShelf') : t('admin.dashboard.copiesToLend') }}</label>
               <input
                 id="edit-loan-copies"
                 v-model.number="editForm.loan_copies"
@@ -661,15 +664,15 @@ onMounted(loadBooks)
                 max="1000"
                 data-testid="edit-loan-copies"
               />
-              <small v-if="editIsPhysical" class="text-muted">0 = reference only (can't be borrowed).</small>
-              <small v-else class="text-muted">0 = open access. Above 0, readers must borrow it and can't download it.</small>
+              <small v-if="editIsPhysical" class="text-muted">{{ t('admin.dashboard.referenceOnlyHint') }}</small>
+              <small v-else class="text-muted">{{ t('admin.dashboard.openAccessHint') }}</small>
             </div>
             <div v-if="editIsPhysical" class="form-field">
-              <label for="edit-shelf">Shelf / call number</label>
-              <input id="edit-shelf" v-model="editForm.shelf_location" type="text" placeholder="e.g. QA76.73 .P22" />
+              <label for="edit-shelf">{{ t('admin.dashboard.shelfLocation') }}</label>
+              <input id="edit-shelf" v-model="editForm.shelf_location" type="text" :placeholder="t('admin.dashboard.shelfPlaceholder')" />
             </div>
             <div class="form-field">
-              <label for="edit-loan-days">Loan period (days)</label>
+              <label for="edit-loan-days">{{ t('admin.dashboard.loanDays') }}</label>
               <input
                 id="edit-loan-days"
                 v-model.number="editForm.loan_days"
@@ -681,19 +684,19 @@ onMounted(loadBooks)
               />
             </div>
             <div class="form-field span-2">
-              <label for="edit-categories">Categories</label>
+              <label for="edit-categories">{{ t('common.categories') }}</label>
               <CategoryPicker
                 id="edit-categories"
                 v-model="editForm.categories"
                 :options="availableCategories"
-                placeholder="Fiction, Fantasy, Adventure…"
+                :placeholder="t('admin.dashboard.categoriesPlaceholder')"
               />
             </div>
           </div>
           <div class="modal-actions">
-            <button type="button" class="btn btn-outline" @click="closeEdit">Cancel</button>
+            <button type="button" class="btn btn-outline" @click="closeEdit">{{ t('common.cancel') }}</button>
             <button type="submit" class="btn btn-primary" :disabled="editSaving" data-testid="edit-save-button">
-              {{ editSaving ? 'Saving…' : isNewPhysical ? 'Add book' : 'Save Changes' }}
+              {{ editSaving ? t('admin.dashboard.saving') : isNewPhysical ? t('admin.dashboard.addBook') : t('admin.dashboard.saveChanges') }}
             </button>
           </div>
         </form>

@@ -1,167 +1,130 @@
-<script setup lang="ts"></script>
+<script setup lang="ts">
+import { useI18n } from 'vue-i18n'
+
+const { t, tm, rt } = useI18n()
+
+// Paths and methods aren't translated; descriptions are docs.api.rows, in the same order.
+const ENDPOINTS = [
+  ['/api/v1/books', 'GET'],
+  ['/api/v1/books', 'POST'],
+  ['/api/v1/books/featured', 'GET'],
+  ['/api/v1/books/list', 'GET'],
+  ['/api/v1/reviews/:id', 'GET'],
+  ['/api/v1/reviews', 'POST'],
+  ['/api/v1/save-book', 'POST'],
+  ['/api/v1/saved-books', 'GET'],
+  ['/api/v1/login', 'POST'],
+  ['/api/v1/signup', 'POST'],
+]
+/** Code shown after the text of a term list item, by section and index. */
+const CODE: Record<string, string> = { 'architecture.4': 'public/dist/', 'security.2': 'password_hash()' }
+</script>
 
 <template>
   <div class="container docs-page">
-    <h1>E-Lib Documentation</h1>
+    <h1>{{ t('docs.title') }}</h1>
 
     <section>
-      <h2>About the Application</h2>
-      <p>
-        E-Lib is a digital library application designed to store, manage, and serve electronic books (PDFs) to
-        authorized users. The application provides a comprehensive set of features for both users and
-        administrators to interact with the digital library content.
-      </p>
+      <h2>{{ t('docs.aboutHeading') }}</h2>
+      <p>{{ t('docs.about') }}</p>
       <p class="text-center">
-        <a href="https://github.com/epictetushmu/E-Lib" class="btn btn-outline" target="_blank" rel="noopener">View on GitHub</a>
+        <a href="https://github.com/epictetushmu/E-Lib" class="btn btn-outline" target="_blank" rel="noopener">{{ t('docs.github') }}</a>
       </p>
     </section>
 
     <section>
-      <h2>Main Features</h2>
+      <h2>{{ t('docs.featuresHeading') }}</h2>
       <div class="feature-grid">
         <div class="card feature-card">
-          <h3>User Features</h3>
+          <h3>{{ t('docs.userFeaturesHeading') }}</h3>
           <ul>
-            <li>Search books by title, author, or category</li>
-            <li>Preview book contents online</li>
-            <li>Download books (when enabled)</li>
-            <li>Save books to a personal reading list</li>
-            <li>Rate and review books</li>
+            <li v-for="(item, i) in tm('docs.userFeatures')" :key="i">{{ rt(item) }}</li>
           </ul>
         </div>
         <div class="card feature-card">
-          <h3>Admin Features</h3>
+          <h3>{{ t('docs.adminFeaturesHeading') }}</h3>
           <ul>
-            <li>Add and manage books, including uploading several PDFs at once</li>
-            <li>Edit book metadata</li>
-            <li>Remove books from the library</li>
-            <li>Control book download permissions</li>
-            <li>View system logs</li>
+            <li v-for="(item, i) in tm('docs.adminFeatures')" :key="i">{{ rt(item) }}</li>
           </ul>
         </div>
       </div>
     </section>
 
     <section>
-      <h2>Technical Implementation</h2>
+      <h2>{{ t('docs.techHeading') }}</h2>
 
-      <details open>
-        <summary>Architecture</summary>
-        <p>E-Lib follows an MVC (Model-View-Controller) architecture pattern, with a Vue 3 single-page frontend:</p>
+      <details v-for="section in ['architecture', 'database', 'security']" :key="section" :open="section === 'architecture'">
+        <summary>{{ t(`docs.${section}.summary`) }}</summary>
+        <p>{{ t(`docs.${section}.intro`) }}</p>
         <ul>
-          <li><strong>Models:</strong> Handle data manipulation and storage (Books, Users)</li>
-          <li><strong>Controllers:</strong> Process incoming API requests and responses</li>
-          <li><strong>Services:</strong> Contain business logic between controllers and models</li>
-          <li><strong>Middleware:</strong> JWT authentication and request logging</li>
-          <li><strong>Frontend:</strong> A Vue 3 + Vite SPA calling the JSON API, built to <code>public/dist/</code></li>
+          <li v-if="section === 'database'">{{ t('docs.database.connection') }}</li>
+          <li v-for="(item, i) in tm(`docs.${section}.items`)" :key="i">
+            <strong>{{ rt(item.term) }}</strong> {{ rt(item.text) }}
+            <code v-if="CODE[`${section}.${i}`]">{{ CODE[`${section}.${i}`] }}</code>
+          </li>
         </ul>
       </details>
 
       <details>
-        <summary>Database</summary>
-        <p>E-Lib uses MongoDB as its sole datastore:</p>
+        <summary>{{ t('docs.files.summary') }}</summary>
+        <p>{{ t('docs.files.intro') }}</p>
         <ul>
-          <li>Connected via the MongoDB PHP extension, with TLS and MongoDB Atlas support</li>
-          <li><strong>Books:</strong> title, author, description, categories, file paths</li>
-          <li><strong>Users:</strong> accounts, saved/downloaded books, admin flag</li>
-          <li><strong>Reviews:</strong> embedded within book documents</li>
+          <li v-for="(item, i) in tm('docs.files.items')" :key="i">{{ rt(item) }}</li>
         </ul>
       </details>
 
       <details>
-        <summary>Authentication &amp; Security</summary>
-        <p>E-Lib implements multiple authentication mechanisms:</p>
-        <ul>
-          <li><strong>JWT Authentication:</strong> Bearer tokens for all authenticated API calls, HMAC-SHA256 signed, 1-hour expiry</li>
-          <li><strong>CAS Authentication:</strong> Single sign-on for institutional users, bridged into a JWT on successful ticket validation</li>
-          <li><strong>Password Security:</strong> bcrypt via PHP's <code>password_hash()</code></li>
-          <li><strong>Security Headers:</strong> CSP, X-Frame-Options, X-XSS-Protection, HSTS</li>
-        </ul>
-      </details>
-
-      <details>
-        <summary>File Management</summary>
-        <p>Book PDFs and thumbnails are handled with:</p>
-        <ul>
-          <li>Extension-allowlist validation on upload (not MIME-only)</li>
-          <li>Secure, randomized filenames to avoid path traversal and collisions</li>
-          <li>Automatic thumbnail generation from the first page via ImageMagick/poppler-utils</li>
-          <li>Per-book download permission control and download tracking</li>
-        </ul>
-      </details>
-
-      <details>
-        <summary>API Endpoints</summary>
+        <summary>{{ t('docs.api.summary') }}</summary>
         <table class="api-table">
           <thead>
             <tr>
-              <th>Endpoint</th>
-              <th>Method</th>
-              <th>Description</th>
+              <th>{{ t('docs.api.endpoint') }}</th>
+              <th>{{ t('docs.api.method') }}</th>
+              <th>{{ t('docs.api.description') }}</th>
             </tr>
           </thead>
           <tbody>
-            <tr><td>/api/v1/books</td><td>GET</td><td>Get all books (admin)</td></tr>
-            <tr><td>/api/v1/books</td><td>POST</td><td>Add a new book (admin)</td></tr>
-            <tr><td>/api/v1/books/featured</td><td>GET</td><td>Get featured books</td></tr>
-            <tr><td>/api/v1/books/list</td><td>GET</td><td>Get public books</td></tr>
-            <tr><td>/api/v1/reviews/:id</td><td>GET</td><td>Get reviews for a book</td></tr>
-            <tr><td>/api/v1/reviews</td><td>POST</td><td>Submit a book review</td></tr>
-            <tr><td>/api/v1/save-book</td><td>POST</td><td>Save a book to reading list</td></tr>
-            <tr><td>/api/v1/saved-books</td><td>GET</td><td>Get saved books</td></tr>
-            <tr><td>/api/v1/login</td><td>POST</td><td>User login</td></tr>
-            <tr><td>/api/v1/signup</td><td>POST</td><td>User registration</td></tr>
+            <tr v-for="([path, method], i) in ENDPOINTS" :key="`${method} ${path}`">
+              <td>{{ path }}</td>
+              <td>{{ method }}</td>
+              <td>{{ t(`docs.api.rows[${i}]`) }}</td>
+            </tr>
           </tbody>
         </table>
       </details>
     </section>
 
     <section>
-      <h2>System Requirements</h2>
+      <h2>{{ t('docs.requirementsHeading') }}</h2>
       <div class="feature-grid">
         <div class="card feature-card">
-          <h3>Server</h3>
+          <h3>{{ t('docs.serverHeading') }}</h3>
           <ul>
-            <li>PHP 8.2 or higher</li>
-            <li>MongoDB (Atlas or self-hosted)</li>
-            <li>Apache or the PHP built-in server</li>
-            <li>PHP extensions: mongodb, gd, imagick, fileinfo</li>
-            <li>Node.js/npm to build the frontend</li>
+            <li v-for="(item, i) in tm('docs.server')" :key="i">{{ rt(item) }}</li>
           </ul>
         </div>
         <div class="card feature-card">
-          <h3>Client</h3>
+          <h3>{{ t('docs.clientHeading') }}</h3>
           <ul>
-            <li>A modern browser (Chrome, Firefox, Safari, Edge)</li>
-            <li>JavaScript enabled</li>
-            <li>Cookies enabled (CAS bridge)</li>
+            <li v-for="(item, i) in tm('docs.client')" :key="i">{{ rt(item) }}</li>
           </ul>
         </div>
       </div>
     </section>
 
     <section>
-      <h2>User Guides</h2>
+      <h2>{{ t('docs.guidesHeading') }}</h2>
       <div class="feature-grid">
         <div class="card feature-card">
-          <h3>For Standard Users</h3>
+          <h3>{{ t('docs.usersGuideHeading') }}</h3>
           <ol>
-            <li>Create an account via Sign Up</li>
-            <li>Log in with email and password, or CAS</li>
-            <li>Browse or search for books</li>
-            <li>Use "Online Preview" to read in-browser</li>
-            <li>Download (when available) or save to your reading list</li>
-            <li>Rate and review books you've read</li>
+            <li v-for="(item, i) in tm('docs.usersGuide')" :key="i">{{ rt(item) }}</li>
           </ol>
         </div>
         <div class="card feature-card">
-          <h3>For Administrators</h3>
+          <h3>{{ t('docs.adminsGuideHeading') }}</h3>
           <ol>
-            <li>Log in with an admin account</li>
-            <li>Manage books from the Admin Dashboard</li>
-            <li>Use Upload PDF for bulk PDF ingestion</li>
-            <li>Toggle status/featured, edit metadata, or delete</li>
-            <li>Monitor the system via Admin &gt; Logs</li>
+            <li v-for="(item, i) in tm('docs.adminsGuide')" :key="i">{{ rt(item) }}</li>
           </ol>
         </div>
       </div>

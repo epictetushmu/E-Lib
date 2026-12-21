@@ -79,17 +79,6 @@ export interface LoanRecord {
   status: 'active' | 'expired' | 'reserved' | 'not_collected' | 'cancelled' | 'out' | 'overdue' | 'returned'
 }
 
-export const LOAN_STATUS_LABELS: Record<LoanRecord['status'], string> = {
-  active: 'Reading (PDF)',
-  expired: 'Ended',
-  reserved: 'Held for pickup',
-  not_collected: 'Not picked up',
-  cancelled: 'Cancelled',
-  out: 'On loan',
-  overdue: 'Overdue',
-  returned: 'Returned',
-}
-
 /** One option of a catalog filter, with how many books picking it would give. */
 export interface FacetOption {
   value: string
@@ -126,4 +115,20 @@ export interface CatalogQuery {
 export interface ContentSearchResult {
   book: Book
   matches: { page: number; snippet: string }[]
+}
+
+/** Where the signed-in reader is in a book (GET/PUT /v1/books/{id}/progress). */
+export interface ReadingProgress {
+  page: number
+  total_pages: number
+}
+
+/** One unfinished book from GET /v1/user/reading. can_read false = their loan ended: link to the book page. */
+export interface ReadingListItem extends ReadingProgress {
+  _id: string
+  title: string
+  author: string
+  thumbnail: string
+  updated_at: string | null
+  can_read: boolean
 }

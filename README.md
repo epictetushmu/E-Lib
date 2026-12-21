@@ -212,7 +212,7 @@ The project is organized into several directories and files:
 
 ## Tech Stack
 
-- **Backend**: PHP 8.2, Custom MVC framework
+- **Backend**: PHP 8.4, Custom MVC framework
 - **Database**: MongoDB (sole datastore, no fallback)
 - **Frontend**: HTML5, CSS3, JavaScript, Bootstrap 5
 - **Authentication**: JWT tokens, Session-based auth, CAS integration
@@ -356,7 +356,7 @@ It isn't in CI: it needs Atlas Search, indexed books and the embedder (CI's plai
 
 
 1. **Requirements**:
-   - PHP 8.2+
+   - PHP 8.4+
    - MongoDB 4.0+
    - Apache/Nginx
    - Composer
@@ -399,6 +399,10 @@ It isn't in CI: it needs Atlas Search, indexed books and the embedder (CI's plai
 5. **Setting Permissions**: Control which books can be downloaded
 6. **Featuring Books**: Mark books as featured to highlight them
 7. **Monitoring System**: Check logs for errors or suspicious activity
+
+## Testing
+
+`composer run check` runs lint, PHPStan and PHPUnit; `npm run test:e2e` runs the Playwright suite in `e2e/` against a running app. See [Testing in the developer guide](docs/developer-guide.md#testing) for the three layers, how to run integration tests against a throwaway MongoDB, and which layer a new test belongs in.
 
 ## Documentation
 

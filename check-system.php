@@ -37,7 +37,7 @@ $results = [
 
 // Check PHP version
 $phpVersion = phpversion();
-$requiredPhpVersion = '8.0.0';
+$requiredPhpVersion = '8.4.0';
 if (version_compare($phpVersion, $requiredPhpVersion, '>=')) {
     $results['passed'][] = "PHP version: $phpVersion";
 } else {

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import { usePdfDocument } from '@/composables/reader/usePdfDocument'
 import { useZoomRotate, DEFAULT_SCALE } from '@/composables/reader/useZoomRotate'
 import { useReaderSearch } from '@/composables/reader/useReaderSearch'
@@ -8,6 +9,7 @@ import { useAnnotations } from '@/composables/reader/useAnnotations'
 import { clientPointToPdf, clientRectToPdf, mergeLineRects } from '@/composables/reader/pdfGeometry'
 import { getSavedPanelWidth, setSavedPanelWidth, useReaderPersistence } from '@/composables/reader/useReaderPersistence'
 import { useToast } from '@/composables/useToast'
+import { useAuthStore } from '@/stores/auth'
 import * as booksApi from '@/api/books'
 import * as friendsApi from '@/api/friends'
 import type { Book } from '@/types/book'
@@ -21,6 +23,8 @@ const NoteContent = defineAsyncComponent(() => import('@/components/NoteContent.
 
 const route = useRoute()
 const toast = useToast()
+const auth = useAuthStore()
+const { t } = useI18n()
 const bookId = route.params.id as string
 
 const persistence = useReaderPersistence(bookId)
@@ -43,12 +47,8 @@ const readerShell = ref<HTMLElement | null>(null)
 const pagesContainer = ref<HTMLElement | null>(null)
 const searchInput = ref<HTMLInputElement | null>(null)
 
-const themes = [
-  { id: 'light', label: 'Paper' },
-  { id: 'sepia', label: 'Sepia' },
-  { id: 'dark', label: 'Night' },
-] as const
-const theme = ref<(typeof themes)[number]['id']>('light')
+const themes = ['light', 'sepia', 'dark'] as const
+const theme = ref<(typeof themes)[number]>('light')
 const themeClass = computed(() => `theme-${theme.value}`)
 
 const book = ref<Book | null>(null)
@@ -101,10 +101,59 @@ const noteText = ref('')
 
 const zoomPercent = computed(() => Math.round(zoomRotate.scale.value * 100))
 
+/* Reading progress: on the server for signed-in readers (Home's "Continue reading"), in this browser for guests. */
+const PROGRESS_SAVE_DELAY = 2000
+// Off until the reader has jumped to the saved page, so opening the book doesn't save page 1 over it.
+let progressReady = false
+let progressTimer: ReturnType<typeof setTimeout> | undefined
+let lastSavedPage = 0
+
+function flushProgress() {
+  clearTimeout(progressTimer)
+  const page = pdf.currentPage.value
+  const total = pdf.numPages.value
+  if (!progressReady || !auth.isAuthenticated || !total || page === lastSavedPage) return
+  lastSavedPage = page
+  booksApi.saveProgress(bookId, { page, total_pages: total }).catch(() => {
+    lastSavedPage = 0 // try again on the next page turn
+  })
+}
+
+function flushProgressWhenHidden() {
+  if (document.visibilityState === 'hidden') flushProgress()
+}
+
+function trackProgress() {
+  if (!progressReady) return
+  if (!auth.isAuthenticated) {
+    persistence.setSavedPage(pdf.currentPage.value)
+    return
+  }
+  clearTimeout(progressTimer)
+  progressTimer = setTimeout(flushProgress, PROGRESS_SAVE_DELAY)
+}
+
+/** From here on page turns are saved; the page the book opened at isn't sent again until the reader moves. */
+function startTrackingProgress(openedAt: number) {
+  lastSavedPage = openedAt
+  progressReady = true
+  trackProgress() // a page turned while the book was opening
+}
+
 watch(pdf.currentPage, (page) => {
   pageInput.value = page
-  persistence.setSavedPage(page)
+  trackProgress()
 })
+
+async function savedStartPage(): Promise<number | null> {
+  if (!auth.isAuthenticated) return persistence.getSavedPage()
+  try {
+    const { data } = await booksApi.getProgress(bookId)
+    return isApiSuccess(data) ? (data.data?.page ?? null) : null
+  } catch {
+    return null
+  }
+}
 
 async function applyZoom(action: () => void) {
   action()
@@ -290,19 +339,19 @@ async function withPopoverBusy(action: () => Promise<unknown>, failure: string) 
 
 function handlePopoverPick(color: HighlightColor) {
   const { pending, annotation } = popover.value ?? {}
-  if (pending) withPopoverBusy(() => annotations.add({ ...pending, color }), 'Could not save the highlight.')
-  else if (annotation) withPopoverBusy(() => annotations.update(annotation.id, { color }), 'Could not change the colour.')
+  if (pending) withPopoverBusy(() => annotations.add({ ...pending, color }), t('reader.errors.saveHighlight'))
+  else if (annotation) withPopoverBusy(() => annotations.update(annotation.id, { color }), t('reader.errors.changeColour'))
 }
 
 function handlePopoverSave(note: string) {
   const { pending, annotation } = popover.value ?? {}
-  if (pending) withPopoverBusy(() => annotations.add({ ...pending, note }), 'Could not save the highlight.')
-  else if (annotation) withPopoverBusy(() => annotations.update(annotation.id, { note }), 'Could not save the note.')
+  if (pending) withPopoverBusy(() => annotations.add({ ...pending, note }), t('reader.errors.saveHighlight'))
+  else if (annotation) withPopoverBusy(() => annotations.update(annotation.id, { note }), t('reader.errors.saveNote'))
 }
 
 function handlePopoverRemove() {
   const annotation = popover.value?.annotation
-  if (annotation) withPopoverBusy(() => annotations.remove(annotation.id), 'Could not delete the highlight.')
+  if (annotation) withPopoverBusy(() => annotations.remove(annotation.id), t('reader.errors.deleteHighlight'))
 }
 
 async function handleAddNote() {
@@ -312,7 +361,7 @@ async function handleAddNote() {
     await annotations.add({ page: pdf.currentPage.value, rects: [], quote: '', note, color: null })
     noteText.value = ''
   } catch (err) {
-    toast.error(requestErrorMessage(err, 'Could not save the note.'))
+    toast.error(requestErrorMessage(err, t('reader.errors.saveNote')))
   }
 }
 
@@ -333,7 +382,7 @@ async function saveEdit(item: Annotation) {
     await annotations.update(item.id, { note: editText.value })
     editingId.value = null
   } catch (err) {
-    toast.error(requestErrorMessage(err, 'Could not save the note.'))
+    toast.error(requestErrorMessage(err, t('reader.errors.saveNote')))
   } finally {
     savingEdit.value = false
   }
@@ -343,7 +392,7 @@ async function handleRemoveAnnotation(id: string) {
   try {
     await annotations.remove(id)
   } catch (err) {
-    toast.error(requestErrorMessage(err, 'Could not delete it.'))
+    toast.error(requestErrorMessage(err, t('reader.errors.delete')))
   }
 }
 
@@ -385,7 +434,9 @@ function handleKeydown(event: KeyboardEvent) {
 onMounted(async () => {
   document.addEventListener('keydown', handleKeydown)
   document.addEventListener('pointerdown', handleDocumentPointerDown)
+  document.addEventListener('visibilitychange', flushProgressWhenHidden)
   pdf.setContainer(pagesContainer.value)
+  const savedPage = savedStartPage()
   // Title is decoration for the toolbar; the reader still works if this fails.
   booksApi
     .getBook(bookId)
@@ -394,7 +445,7 @@ onMounted(async () => {
     })
     .catch(() => {})
   await pdf.load()
-  annotations.load().catch(() => toast.error('Could not load your notes and highlights.'))
+  annotations.load().catch(() => toast.error(t('reader.errors.loadNotes')))
   if (annotations.canAnnotate.value) {
     friendsApi
       .getSharing()
@@ -409,15 +460,23 @@ onMounted(async () => {
   }
 
   // ?page=N (e.g. a content-search hit) wins over the last-read page.
-  const startPage = Number(route.query.page) || persistence.getSavedPage()
+  const startPage = Number(route.query.page) || (await savedPage)
   if (startPage && startPage >= 1 && startPage <= pdf.numPages.value) {
-    setTimeout(() => pdf.goToPage(startPage), 400)
+    setTimeout(() => {
+      pdf.goToPage(startPage)
+      startTrackingProgress(startPage)
+    }, 400)
+  } else {
+    // Nothing saved yet: opening the book saves page 1, so it shows under Home's "Continue reading".
+    startTrackingProgress(0)
   }
 })
 
 onBeforeUnmount(() => {
+  flushProgress()
   document.removeEventListener('keydown', handleKeydown)
   document.removeEventListener('pointerdown', handleDocumentPointerDown)
+  document.removeEventListener('visibilitychange', flushProgressWhenHidden)
   pdf.destroy()
 })
 </script>
@@ -426,7 +485,7 @@ onBeforeUnmount(() => {
   <div ref="readerShell" class="pdf-reader-shell" :class="themeClass">
     <header class="pdf-toolbar">
       <div class="reader-title">
-        <RouterLink :to="`/books/${bookId}`" class="tool-btn" aria-label="Back to book details">
+        <RouterLink :to="`/books/${bookId}`" class="tool-btn" :aria-label="t('reader.backToBook')">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
         </RouterLink>
         <div v-if="book" class="reader-title-text">
@@ -436,7 +495,7 @@ onBeforeUnmount(() => {
       </div>
 
       <div class="page-control">
-        <label class="visually-hidden" for="reader-page-input">Page</label>
+        <label class="visually-hidden" for="reader-page-input">{{ t('reader.page') }}</label>
         <input
           id="reader-page-input"
           v-model.number="pageInput"
@@ -447,67 +506,67 @@ onBeforeUnmount(() => {
           @change="handleGoToPage"
           @keydown.enter="handleGoToPage"
         />
-        <span data-testid="page-count">of {{ pdf.numPages.value || '—' }}</span>
+        <span data-testid="page-count">{{ t('reader.ofPages', { total: pdf.numPages.value || '—' }) }}</span>
       </div>
 
       <div class="toolbar-tools">
-        <div class="tool-group" role="group" aria-label="Zoom">
-          <button type="button" class="tool-btn" aria-label="Zoom out" title="Zoom out (−)" @click="applyZoom(() => zoomRotate.zoomOut())">
+        <div class="tool-group" role="group" :aria-label="t('reader.zoom')">
+          <button type="button" class="tool-btn" :aria-label="t('reader.zoomOut')" :title="t('reader.zoomOutTitle')" @click="applyZoom(() => zoomRotate.zoomOut())">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12" /></svg>
           </button>
-          <button type="button" class="zoom-label" title="Reset zoom" @click="applyZoom(() => zoomRotate.resetZoom())">{{ zoomPercent }}%</button>
-          <button type="button" class="tool-btn" aria-label="Zoom in" title="Zoom in (+)" @click="applyZoom(() => zoomRotate.zoomIn())">
+          <button type="button" class="zoom-label" :title="t('reader.resetZoom')" @click="applyZoom(() => zoomRotate.resetZoom())">{{ zoomPercent }}%</button>
+          <button type="button" class="tool-btn" :aria-label="t('reader.zoomIn')" :title="t('reader.zoomInTitle')" @click="applyZoom(() => zoomRotate.zoomIn())">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12M12 6v12" /></svg>
           </button>
-          <button type="button" class="tool-btn" aria-label="Fit to width" title="Fit to width" @click="handleFitWidth">
+          <button type="button" class="tool-btn" :aria-label="t('reader.fitWidth')" :title="t('reader.fitWidth')" @click="handleFitWidth">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5v14M20 5v14M8 12h8M10 9l-3 3 3 3M14 9l3 3-3 3" /></svg>
           </button>
         </div>
 
         <div class="search-field" role="search">
-          <label class="visually-hidden" for="reader-search">Search in document</label>
+          <label class="visually-hidden" for="reader-search">{{ t('reader.searchLabel') }}</label>
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6" /><path d="M16 16l4 4" /></svg>
           <input
             id="reader-search"
             ref="searchInput"
             v-model="search.term.value"
             type="search"
-            placeholder="Find in book"
+            :placeholder="t('reader.searchPlaceholder')"
             :aria-busy="search.searching.value"
             @keydown="handleSearchKey"
           />
-          <span data-testid="search-status" class="search-status" :class="{ 'is-empty': search.status.value === 'No matches' }" aria-live="polite">{{
+          <span data-testid="search-status" class="search-status" :class="{ 'is-empty': search.status.value === t('reader.noMatches') }" aria-live="polite">{{
             search.status.value
           }}</span>
           <template v-if="search.matches.value.length">
-            <button type="button" class="tool-btn search-step" aria-label="Previous match" title="Previous (Shift+Enter)" @click="search.step(-1)">
+            <button type="button" class="tool-btn search-step" :aria-label="t('reader.prevMatch')" :title="t('reader.prevMatchTitle')" @click="search.step(-1)">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6" /></svg>
             </button>
-            <button type="button" class="tool-btn search-step" aria-label="Next match" title="Next (Enter)" @click="search.step(1)">
+            <button type="button" class="tool-btn search-step" :aria-label="t('reader.nextMatch')" :title="t('reader.nextMatchTitle')" @click="search.step(1)">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
             </button>
           </template>
         </div>
 
-        <div class="theme-picker" role="radiogroup" aria-label="Page colour">
+        <div class="theme-picker" role="radiogroup" :aria-label="t('reader.pageColour')">
           <button
-            v-for="t in themes"
-            :key="t.id"
+            v-for="id in themes"
+            :key="id"
             type="button"
             role="radio"
-            :class="['swatch', `swatch-${t.id}`]"
-            :aria-checked="theme === t.id"
-            :aria-label="t.label"
-            :title="t.label"
-            @click="theme = t.id"
+            :class="['swatch', `swatch-${id}`]"
+            :aria-checked="theme === id"
+            :aria-label="t(`reader.themes.${id}`)"
+            :title="t(`reader.themes.${id}`)"
+            @click="theme = id"
           ></button>
         </div>
 
         <div class="tool-group">
-          <button type="button" class="tool-btn" aria-label="Rotate pages" title="Rotate" @click="handleRotate">
+          <button type="button" class="tool-btn" :aria-label="t('reader.rotate')" :title="t('reader.rotateTitle')" @click="handleRotate">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v4h-4" /></svg>
           </button>
-          <button type="button" class="tool-btn" aria-label="Full screen" title="Full screen" @click="toggleFullscreen">
+          <button type="button" class="tool-btn" :aria-label="t('reader.fullScreen')" :title="t('reader.fullScreen')" @click="toggleFullscreen">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></svg>
           </button>
           <!-- Lent books: printing is "Save as PDF", which would outlive the loan. -->
@@ -515,8 +574,8 @@ onBeforeUnmount(() => {
             v-if="book && !book.loan_copies"
             type="button"
             class="tool-btn"
-            aria-label="Print"
-            title="Print"
+            :aria-label="t('reader.print')"
+            :title="t('reader.print')"
             @click="handlePrint"
           >
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9V4h10v5M7 17H4v-7h16v7h-3M7 14h10v6H7z" /></svg>
@@ -525,14 +584,14 @@ onBeforeUnmount(() => {
 
         <button type="button" class="notes-toggle" data-testid="notes-toggle" :aria-pressed="notesOpen" @click="notesOpen = !notesOpen">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM9 11h7M9 15h7" /></svg>
-          Notes<span v-if="annotations.items.value.length" class="notes-count">{{ annotations.items.value.length }}</span>
+          {{ t('reader.notes') }}<span v-if="annotations.items.value.length" class="notes-count">{{ annotations.items.value.length }}</span>
         </button>
       </div>
 
       <div
         class="reading-progress"
         role="progressbar"
-        aria-label="Reading progress"
+        :aria-label="t('reader.readingProgress')"
         :aria-valuenow="pdf.currentPage.value"
         aria-valuemin="1"
         :aria-valuemax="pdf.numPages.value || 1"
@@ -542,7 +601,7 @@ onBeforeUnmount(() => {
     </header>
 
     <div class="pdf-reader-body">
-      <div v-if="pdf.loading.value" class="spinner" role="status" aria-label="Loading PDF"></div>
+      <div v-if="pdf.loading.value" class="spinner" role="status" :aria-label="t('reader.loadingPdf')"></div>
       <p v-else-if="pdf.error.value" class="alert alert-danger reader-error">{{ pdf.error.value }}</p>
 
       <div
@@ -575,70 +634,70 @@ onBeforeUnmount(() => {
         class="pdf-notes-panel"
         :class="{ 'is-resizing': resizingPanel }"
         :style="{ width: `${panelWidth}px` }"
-        aria-label="Notes"
+        :aria-label="t('reader.notes')"
       >
         <div
           class="panel-resizer"
           role="separator"
           aria-orientation="vertical"
-          aria-label="Resize notes panel"
+          :aria-label="t('reader.resizePanel')"
           :aria-valuenow="panelWidth"
           :aria-valuemin="PANEL_MIN"
           tabindex="0"
-          title="Drag to resize · double-click to reset"
+          :title="t('reader.resizeTitle')"
           @pointerdown.prevent="startPanelResize"
           @dblclick="setPanelWidth(PANEL_DEFAULT)"
           @keydown="handlePanelResizeKey"
         ></div>
         <div class="notes-header">
-          <h2>Notes</h2>
-          <button type="button" class="btn-close" aria-label="Close notes" @click="notesOpen = false">&times;</button>
+          <h2>{{ t('reader.notes') }}</h2>
+          <button type="button" class="btn-close" :aria-label="t('reader.closeNotes')" @click="notesOpen = false">&times;</button>
         </div>
         <p class="notes-hint" data-testid="notes-privacy">
           <template v-if="sharingMyNotes">
-            Friends can see your notes and highlights when they read this book.
-            <RouterLink to="/profile?tab=friends">Change</RouterLink>
+            {{ t('reader.sharedHint') }}
+            <RouterLink to="/profile?tab=friends">{{ t('reader.change') }}</RouterLink>
           </template>
-          <template v-else>Only you can see your notes and highlights.</template>
+          <template v-else>{{ t('reader.privateHint') }}</template>
         </p>
 
         <div v-if="!annotations.canAnnotate.value" class="notes-guest">
-          <p>Log in to highlight passages and keep notes on this book. They're saved to your account and stay private.</p>
-          <RouterLink :to="loginPath" class="btn btn-primary">Log in</RouterLink>
+          <p>{{ t('reader.guestHint') }}</p>
+          <RouterLink :to="loginPath" class="btn btn-primary">{{ t('nav.login') }}</RouterLink>
         </div>
 
         <template v-else>
           <div class="notes-add">
-            <label for="reader-note-text">Note on page {{ pdf.currentPage.value }}</label>
-            <NoteEditor id="reader-note-text" v-model="noteText" placeholder="A thought, a formula, a snippet…" @submit="handleAddNote" />
+            <label for="reader-note-text">{{ t('reader.noteOnPage', { page: pdf.currentPage.value }) }}</label>
+            <NoteEditor id="reader-note-text" v-model="noteText" :placeholder="t('reader.notePlaceholder')" @submit="handleAddNote" />
             <div class="notes-actions">
-              <button type="button" class="btn btn-primary" :disabled="!noteText.trim()" @click="handleAddNote">Add note</button>
+              <button type="button" class="btn btn-primary" :disabled="!noteText.trim()" @click="handleAddNote">{{ t('reader.addNote') }}</button>
             </div>
           </div>
 
           <p v-if="!annotations.items.value.length" class="notes-empty">
-            Nothing here yet. Select text on a page to highlight it, or add a note above.
+            {{ t('reader.empty') }}
           </p>
           <ul v-else class="notes-list">
             <li v-for="item in annotations.sorted.value" :key="item.id" class="note-item" data-testid="note-item">
-              <button type="button" class="note-page" @click="pdf.goToPage(item.page)">p. {{ item.page }}</button>
+              <button type="button" class="note-page" @click="pdf.goToPage(item.page)">{{ t('reader.pageShort', { page: item.page }) }}</button>
               <div class="note-body">
                 <blockquote v-if="item.quote" :class="['note-quote', `hl-${item.color ?? 'saffron'}`]">{{ item.quote }}</blockquote>
                 <form v-if="editingId === item.id" class="note-edit" @submit.prevent="saveEdit(item)" @keydown.esc="editingId = null">
-                  <label class="visually-hidden" :for="`note-edit-${item.id}`">Note</label>
+                  <label class="visually-hidden" :for="`note-edit-${item.id}`">{{ t('reader.note') }}</label>
                   <NoteEditor
                     :id="`note-edit-${item.id}`"
                     v-model="editText"
                     autofocus
-                    :placeholder="item.rects.length ? 'Add a note to this highlight' : ''"
+                    :placeholder="item.rects.length ? t('reader.highlightNotePlaceholder') : ''"
                     @submit="saveEdit(item)"
                   />
                   <div class="note-edit-actions">
                     <!-- A page note is nothing but its text, so it can't be saved empty (delete it instead). -->
                     <button type="submit" class="btn btn-primary" :disabled="savingEdit || (!item.rects.length && !editText.trim())">
-                      Save
+                      {{ t('common.save') }}
                     </button>
-                    <button type="button" class="link-btn" @click="editingId = null">Cancel</button>
+                    <button type="button" class="link-btn" @click="editingId = null">{{ t('common.cancel') }}</button>
                   </div>
                 </form>
                 <!-- Keyed by theme so diagrams redraw in the new colours. -->
@@ -648,8 +707,8 @@ onBeforeUnmount(() => {
                 <button
                   type="button"
                   class="note-action"
-                  :aria-label="item.rects.length ? (item.note ? 'Edit note on highlight' : 'Add note to highlight') : 'Edit note'"
-                  :title="item.note ? 'Edit note' : 'Add note'"
+                  :aria-label="item.rects.length ? (item.note ? t('reader.editNoteOnHighlight') : t('reader.addNoteToHighlight')) : t('reader.editNote')"
+                  :title="item.note ? t('reader.editNote') : t('reader.addNote')"
                   @click="startEdit(item)"
                 >
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" /></svg>
@@ -657,8 +716,8 @@ onBeforeUnmount(() => {
                 <button
                   type="button"
                   class="note-action note-action-delete"
-                  :aria-label="item.rects.length ? 'Delete highlight' : 'Delete note'"
-                  title="Delete"
+                  :aria-label="item.rects.length ? t('reader.deleteHighlight') : t('reader.deleteNote')"
+                  :title="t('common.delete')"
                   @click="handleRemoveAnnotation(item.id)"
                 >
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
@@ -668,8 +727,8 @@ onBeforeUnmount(() => {
           </ul>
 
           <section v-if="annotations.friendItems.value.length" class="friend-notes" aria-labelledby="friend-notes-heading">
-            <h3 id="friend-notes-heading">From friends</h3>
-            <div class="friend-filter" role="group" aria-label="Whose notes to show" data-testid="friend-filter">
+            <h3 id="friend-notes-heading">{{ t('reader.fromFriends') }}</h3>
+            <div class="friend-filter" role="group" :aria-label="t('reader.whoseNotes')" data-testid="friend-filter">
               <button
                 v-for="f in annotations.noteFriends.value"
                 :key="f.id"
@@ -682,7 +741,7 @@ onBeforeUnmount(() => {
                 {{ f.username }} <span class="friend-chip-count">{{ f.count }}</span>
               </button>
             </div>
-            <p v-if="!annotations.friendsSorted.value.length" class="notes-empty">Turn on a friend above to see their notes.</p>
+            <p v-if="!annotations.friendsSorted.value.length" class="notes-empty">{{ t('reader.turnOnFriend') }}</p>
             <ul v-else class="notes-list">
               <li
                 v-for="item in annotations.friendsSorted.value"
@@ -692,7 +751,7 @@ onBeforeUnmount(() => {
                 :class="{ 'is-focused': focusedFriendNote === item.id }"
                 data-testid="friend-note-item"
               >
-                <button type="button" class="note-page" @click="pdf.goToPage(item.page)">p. {{ item.page }}</button>
+                <button type="button" class="note-page" @click="pdf.goToPage(item.page)">{{ t('reader.pageShort', { page: item.page }) }}</button>
                 <div class="note-body">
                   <span class="note-author">{{ item.username }}</span>
                   <blockquote v-if="item.quote" :class="['note-quote', `hl-${item.color ?? 'saffron'}`]">{{ item.quote }}</blockquote>

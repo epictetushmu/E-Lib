@@ -14,6 +14,7 @@ use GuzzleHttp\HandlerStack;
 use GuzzleHttp\Psr7\Request;
 use GuzzleHttp\Psr7\Response;
 use Tests\Support\ServiceTestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 class ContentSearchServiceTest extends ServiceTestCase
 {
@@ -87,9 +88,7 @@ class ContentSearchServiceTest extends ServiceTestCase
         ];
     }
 
-    /**
-     * @dataProvider profiles
-     */
+    #[DataProvider('profiles')]
     public function testEnabledFollowsTheSearchComposeProfile(?string $profiles, bool $expected): void
     {
         putenv($profiles === null ? 'COMPOSE_PROFILES' : "COMPOSE_PROFILES=$profiles");
@@ -313,9 +312,7 @@ class ContentSearchServiceTest extends ServiceTestCase
         ];
     }
 
-    /**
-     * @dataProvider embedderFailures
-     */
+    #[DataProvider('embedderFailures')]
     public function testIndexNextBookReleasesTheBookWhenTheEmbedderFails(Response|\Throwable $failure): void
     {
         $books = $this->createMock(Books::class);

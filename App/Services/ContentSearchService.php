@@ -10,6 +10,7 @@ use App\Helpers\Database\MongoHelper;
 use GuzzleHttp\Client;
 use GuzzleHttp\ClientInterface;
 use GuzzleHttp\Exception\TransferException;
+use GuzzleHttp\Psr7\Request;
 use MongoDB\BSON\Binary;
 use MongoDB\BSON\UTCDateTime;
 use MongoDB\BSON\VectorType;
@@ -272,7 +273,7 @@ class ContentSearchService
     {
         $pages = [];
         foreach ($lists as $hits) {
-            foreach (array_values($hits) as $rank => $hit) {
+            foreach ($hits as $rank => $hit) {
                 $key = $hit['book_id'] . ':' . $hit['page'];
                 $pages[$key] ??= $hit + ['score' => 0.0];
                 $pages[$key]['score'] += 1 / (self::RRF_K + $rank + 1);
@@ -312,7 +313,7 @@ class ContentSearchService
         $vectors = json_decode((string) $response->getBody(), true)['embeddings'] ?? null;
         if (!is_array($vectors) || count($vectors) !== count($texts)) {
             // A TransferException like any other embedder failure, so the worker releases the book.
-            throw new TransferException('Unexpected response from the embedder');
+            throw new TransferException('Unexpected response from the embedder', new Request('POST', '/api/embed'));
         }
         return $vectors;
     }

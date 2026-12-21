@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import { useAuthStore } from '@/stores/auth'
 import { useToast } from '@/composables/useToast'
 import * as usersApi from '@/api/users'
@@ -13,6 +14,7 @@ const emit = defineEmits<{ success: []; 'switch-to-signup': [] }>()
 const router = useRouter()
 const auth = useAuthStore()
 const toast = useToast()
+const { t } = useI18n()
 
 const email = ref('')
 const password = ref('')
@@ -43,14 +45,14 @@ async function handleSubmit() {
         username: user.username,
         isAdmin: user.isAdmin,
       })
-      toast.success(`Welcome back, ${user.username}`)
+      toast.success(t('auth.welcomeBack', { name: user.username }))
       emit('success')
       router.push(auth.isAdmin ? '/' : props.redirect || '/')
     } else {
-      error.value = apiErrorMessage(body as ApiError, 'Invalid credentials')
+      error.value = apiErrorMessage(body as ApiError, t('auth.invalidCredentials'))
     }
   } catch (err) {
-    error.value = requestErrorMessage(err, 'An error occurred while trying to log in. Please try again later.')
+    error.value = requestErrorMessage(err, t('auth.loginFailed'))
   } finally {
     submitting.value = false
   }
@@ -59,15 +61,15 @@ async function handleSubmit() {
 
 <template>
   <form class="login-form" data-testid="login-form" @submit.prevent="handleSubmit">
-    <h2>Login</h2>
+    <h2>{{ t('auth.login') }}</h2>
     <p v-if="error" class="alert alert-danger" role="alert" data-testid="login-error">{{ error }}</p>
 
     <div class="form-field">
-      <label for="login-email">Email</label>
+      <label for="login-email">{{ t('common.email') }}</label>
       <input id="login-email" v-model="email" type="email" required autocomplete="email" data-testid="login-email" />
     </div>
     <div class="form-field">
-      <label for="login-password">Password</label>
+      <label for="login-password">{{ t('common.password') }}</label>
       <input
         id="login-password"
         v-model="password"
@@ -79,17 +81,17 @@ async function handleSubmit() {
     </div>
 
     <button type="submit" class="btn btn-primary full-width" :disabled="submitting" data-testid="login-submit">
-      {{ submitting ? 'Logging in…' : 'Login' }}
+      {{ submitting ? t('auth.loggingIn') : t('auth.login') }}
     </button>
 
     <p class="switch-link">
-      Don't have an account?
-      <a href="#" @click.prevent="emit('switch-to-signup')">Sign up</a>
+      {{ t('auth.noAccount') }}
+      <a href="#" @click.prevent="emit('switch-to-signup')">{{ t('nav.signup') }}</a>
     </p>
 
     <div class="cas-block">
-      <p class="text-muted">Or login with CAS authentication:</p>
-      <a href="#" class="btn btn-outline full-width" @click.prevent="startCasLogin">Login with CAS</a>
+      <p class="text-muted">{{ t('auth.orCas') }}</p>
+      <a href="#" class="btn btn-outline full-width" @click.prevent="startCasLogin">{{ t('auth.loginCas') }}</a>
     </div>
   </form>
 </template>

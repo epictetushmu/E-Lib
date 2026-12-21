@@ -59,6 +59,12 @@ const router = createRouter({
       beforeEnter: requireAdmin,
     },
     {
+      path: '/admin/stats',
+      name: 'admin-stats',
+      component: () => import('@/views/admin/Stats.vue'),
+      beforeEnter: requireAdmin,
+    },
+    {
       path: '/admin/logs',
       name: 'admin-logs',
       component: () => import('@/views/admin/Logs.vue'),

@@ -1,4 +1,5 @@
 import { getSmoothStepPath, Position } from '@vue-flow/core'
+import { t } from '@/i18n'
 
 /**
  * Diagrams drawn in the visual editor: flowcharts, UML class diagrams, database schemas, plus free text
@@ -67,15 +68,16 @@ export interface DiagramDoc {
 
 /* ---------- Node kinds and sizes ---------- */
 
-export const NODE_KINDS: Record<NodeKind, { name: string }> = {
-  terminal: { name: 'Start / end' },
-  step: { name: 'Step' },
-  decision: { name: 'Decision' },
-  io: { name: 'Input / output' },
-  class: { name: 'Class' },
-  table: { name: 'Table' },
-  text: { name: 'Text' },
-  note: { name: 'Note' },
+/** Every node kind; their names are the diagram.kinds.* messages. */
+export const NODE_KINDS: Record<NodeKind, true> = {
+  terminal: true,
+  step: true,
+  decision: true,
+  io: true,
+  class: true,
+  table: true,
+  text: true,
+  note: true,
 }
 
 /**
@@ -146,11 +148,11 @@ export function nodeHtml(node: DiagramNode, editing = false): string {
   switch (node.kind) {
     case 'class': {
       const tag = node.stereotype === 'interface' ? '<small>«interface»</small>' : ''
-      const name = node.label ? escapeHtml(node.label) : hint('Class name')
+      const name = node.label ? escapeHtml(node.label) : hint(t('diagram.hints.className'))
       return (
         `<div class="dg-class-head${node.stereotype === 'abstract' ? ' is-abstract' : ''}">${tag}<strong>${name}</strong></div>` +
-        rows(node.attributes, 'attributes') +
-        rows(node.methods, 'methods')
+        rows(node.attributes, t('diagram.hints.attributes')) +
+        rows(node.methods, t('diagram.hints.methods'))
       )
     }
     case 'table': {
@@ -162,11 +164,11 @@ export function nodeHtml(node: DiagramNode, editing = false): string {
                 `<span class="dg-col${c.pk ? ' is-pk' : ''}">${escapeHtml(c.name)}</span><span class="dg-type">${escapeHtml(c.type)}</span></li>`,
             )
             .join('')
-        : `<li>${hint('No columns yet')}</li>`
-      return `<div class="dg-table-head">${node.label ? escapeHtml(node.label) : hint('table_name')}</div><ul class="dg-cols">${cols}</ul>`
+        : `<li>${hint(t('diagram.hints.noColumns'))}</li>`
+      return `<div class="dg-table-head">${node.label ? escapeHtml(node.label) : hint(t('diagram.hints.tableName'))}</div><ul class="dg-cols">${cols}</ul>`
     }
     default:
-      return `<div class="dg-label">${node.label ? escapeHtml(node.label) : hint(node.kind === 'note' ? 'Note' : 'Text')}</div>`
+      return `<div class="dg-label">${node.label ? escapeHtml(node.label) : hint(t(`diagram.kinds.${node.kind === 'note' ? 'note' : 'text'}`))}</div>`
   }
 }
 
@@ -174,18 +176,19 @@ export function nodeHtml(node: DiagramNode, editing = false): string {
 
 type MarkerName = 'arrow' | 'open' | 'triangle' | 'diamond' | 'diamond-filled' | 'one' | 'many'
 
-export const EDGE_KINDS: Record<EdgeKind, { name: string; group: string; dashed?: boolean; start?: MarkerName; end?: MarkerName }> = {
-  arrow: { name: 'Arrow', group: 'General', end: 'arrow' },
-  line: { name: 'Line', group: 'General' },
-  association: { name: 'Association', group: 'UML', end: 'open' },
-  inherit: { name: 'Inherits from', group: 'UML', end: 'triangle' },
-  implement: { name: 'Implements', group: 'UML', dashed: true, end: 'triangle' },
-  depend: { name: 'Depends on', group: 'UML', dashed: true, end: 'open' },
-  compose: { name: 'Composition (owns)', group: 'UML', start: 'diamond-filled' },
-  aggregate: { name: 'Aggregation (has)', group: 'UML', start: 'diamond' },
-  'one-one': { name: 'One to one', group: 'Database', start: 'one', end: 'one' },
-  'one-many': { name: 'One to many', group: 'Database', start: 'one', end: 'many' },
-  'many-many': { name: 'Many to many', group: 'Database', start: 'many', end: 'many' },
+/** Names are the diagram.edges.* messages, groups diagram.groups.*. */
+export const EDGE_KINDS: Record<EdgeKind, { group: 'general' | 'uml' | 'database'; dashed?: boolean; start?: MarkerName; end?: MarkerName }> = {
+  arrow: { group: 'general', end: 'arrow' },
+  line: { group: 'general' },
+  association: { group: 'uml', end: 'open' },
+  inherit: { group: 'uml', end: 'triangle' },
+  implement: { group: 'uml', dashed: true, end: 'triangle' },
+  depend: { group: 'uml', dashed: true, end: 'open' },
+  compose: { group: 'uml', start: 'diamond-filled' },
+  aggregate: { group: 'uml', start: 'diamond' },
+  'one-one': { group: 'database', start: 'one', end: 'one' },
+  'one-many': { group: 'database', start: 'one', end: 'many' },
+  'many-many': { group: 'database', start: 'many', end: 'many' },
 }
 
 /**
@@ -351,7 +354,7 @@ export function renderDiagramSvg(doc: DiagramDoc): string {
 
   const summary = escapeHtml(doc.nodes.map((n) => n.label).filter(Boolean).slice(0, 20).join(', '))
   return (
-    `<svg class="diagram-svg" viewBox="${minX} ${minY} ${width} ${height}" width="${width}" height="${height}" role="img" aria-label="Diagram: ${summary}">` +
+    `<svg class="diagram-svg" viewBox="${minX} ${minY} ${width} ${height}" width="${width}" height="${height}" role="img" aria-label="${t('diagram.svgLabel', { summary })}">` +
     `<defs>${markerDefs(prefix)}</defs>${edges}${nodes}</svg>`
   )
 }

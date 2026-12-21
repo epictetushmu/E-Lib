@@ -2,8 +2,6 @@ parameters:
     level: 6
     paths:
         - App
-    excludePaths:
-        - App/Views
     ignoreErrors:
         -
             # Intentionally defensive: only 'username' is handled today, but this guard is meant
@@ -15,3 +13,8 @@ parameters:
             # bundled extension stubs predate them.
             message: '#^Call to an undefined static method MongoDB\\BSON\\Binary::fromVector\(\)\.$#'
             path: App/Services/ContentSearchService.php
+            reportUnmatched: false
+        -
+            # ApiRouter dispatches with the route's regex capture groups as arguments; PHPStan can't count them.
+            identifier: arguments.count
+            path: App/Router/ApiRouter.php

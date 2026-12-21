@@ -337,6 +337,7 @@ class Books extends BaseModel
         (new BookChunks($this->db))->deleteForBook($id);
         (new Loans($this->db))->deleteForBook($id);
         (new ReviewReplies($this->db))->deleteForBook($id);
+        (new ReadingProgress($this->db))->deleteForBook($id);
         return $result;
     }
 

@@ -1,6 +1,7 @@
 import MarkdownIt from 'markdown-it'
 import katexPlugin from '@vscode/markdown-it-katex'
 import katex from 'katex'
+import { t } from '@/i18n'
 import hljs from 'highlight.js/lib/common'
 import 'katex/dist/katex.min.css'
 import '@/css/diagram-shapes.css'
@@ -33,9 +34,9 @@ md.renderer.rules.fence = (tokens, idx, options, env, self) => {
   if (token.info.trim() === 'diagram') {
     try {
       const svg = renderDiagramSvg(parseDiagram(token.content))
-      return `<div class="note-diagram note-drawn" role="button" tabindex="0" aria-label="Open diagram full size" title="Open full size">${svg}</div>`
+      return `<div class="note-diagram note-drawn" role="button" tabindex="0" aria-label="${t('noteEditor.openDiagram')}" title="${t('noteEditor.openFullSize')}">${svg}</div>`
     } catch {
-      return '<div class="note-diagram is-invalid">This diagram couldn\'t be read. Open it in the editor and insert it again.</div>'
+      return `<div class="note-diagram is-invalid">${t('noteEditor.invalidDiagram')}</div>`
     }
   }
   return defaultFence(tokens, idx, options, env, self)

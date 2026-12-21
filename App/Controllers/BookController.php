@@ -5,6 +5,7 @@ namespace App\Controllers;
 use App\Services\BookMetadataService;
 use App\Services\BookService;
 use App\Services\ContentSearchService;
+use App\Services\StatsService;
 use App\Services\UserService;
 use App\Includes\AuthenticatedUser;
 use App\Includes\ResponseHandler;
@@ -19,11 +20,13 @@ class BookController
 
     private BookService $bookService;
     private ContentSearchService $contentSearchService;
+    private StatsService $statsService;
 
     public function __construct()
     {
         $this->bookService = new BookService();
         $this->contentSearchService = new ContentSearchService();
+        $this->statsService = new StatsService();
     }
 
     public function featuredBooks(): void
@@ -341,6 +344,18 @@ class BookController
     }
 
     /**
+     * GET /api/v1/admin/stats — most-borrowed books, waitlists, overdue rate and search statistics.
+     */
+    public function adminStats(): void
+    {
+        if (!AuthenticatedUser::isAdmin()) {
+            ResponseHandler::respond(false, 'Unauthorized: Admin privileges required', 403);
+            return;
+        }
+        ResponseHandler::respond(true, $this->statsService->adminStats());
+    }
+
+    /**
      * GET /api/v1/user/loans — the caller's own loans and reservations.
      */
     public function userLoans(): void
@@ -351,6 +366,57 @@ class BookController
             return;
         }
         ResponseHandler::respond(true, $this->bookService->loanHistory($userId));
+    }
+
+    /**
+     * GET /api/v1/books/{id}/progress — the caller's saved page in this book, or null.
+     */
+    public function getProgress(string $bookId): void
+    {
+        $userId = AuthenticatedUser::id();
+        if ($userId === null) {
+            ResponseHandler::respond(false, 'Authentication required', 401);
+            return;
+        }
+        ResponseHandler::respond(true, $this->bookService->getProgress($bookId, $userId));
+    }
+
+    /**
+     * PUT /api/v1/books/{id}/progress {page, total_pages} — remember where the caller is in a book they can read.
+     */
+    public function saveProgress(string $bookId): void
+    {
+        $userId = AuthenticatedUser::id();
+        if ($userId === null) {
+            ResponseHandler::respond(false, 'Authentication required', 401);
+            return;
+        }
+        $data = $this->jsonBody();
+        $result = $this->bookService->saveProgress(
+            $bookId,
+            $userId,
+            AuthenticatedUser::isAdmin(),
+            $data['page'] ?? null,
+            $data['total_pages'] ?? null
+        );
+        match ($result) {
+            'invalid' => ResponseHandler::respond(false, 'page and total_pages must be whole numbers, 1 <= page <= total_pages', 422),
+            'forbidden' => ResponseHandler::respond(false, 'You cannot read this book', 403),
+            'saved' => ResponseHandler::respond(true, 'Progress saved'),
+        };
+    }
+
+    /**
+     * GET /api/v1/user/reading — the caller's unfinished books, most recent first (Home's "Continue reading").
+     */
+    public function readingList(): void
+    {
+        $userId = AuthenticatedUser::id();
+        if ($userId === null) {
+            ResponseHandler::respond(false, 'Authentication required', 401);
+            return;
+        }
+        ResponseHandler::respond(true, $this->bookService->readingList($userId, AuthenticatedUser::isAdmin()));
     }
 
     /**
@@ -518,6 +584,13 @@ class BookController
             BookDisplayHelper::applyThumbnailForApi($book);
         }
         unset($book);
+        // Log plain text searches only (logSearch skips an empty q): paging, filtering and re-sorting re-run a
+        // search, and a filtered result count would say nothing about whether the library has the book.
+        $refined = AuthenticatedUser::isAdmin() || $result['page'] !== 1 || ($_GET['sort'] ?? 'title') !== 'title'
+            || array_intersect_key($_GET, array_flip(['category', 'format', 'author', 'year_from', 'year_to'])) !== [];
+        if (!$refined) {
+            $this->statsService->logSearch('catalog', is_string($_GET['q'] ?? null) ? $_GET['q'] : '', $result['total']);
+        }
         ResponseHandler::respond(true, $result);
     }
 
@@ -538,6 +611,9 @@ class BookController
         }
 
         $results = $this->contentSearchService->search($query, !AuthenticatedUser::isAdmin());
+        if (!AuthenticatedUser::isAdmin()) {
+            $this->statsService->logSearch('content', $query, count($results));
+        }
         foreach ($results as &$result) {
             unset($result['book']['pdf_path'], $result['book']['file_path'], $result['book']['reviews']);
             BookDisplayHelper::applyThumbnailForApi($result['book']);
@@ -988,7 +1064,7 @@ class BookController
                 $fileHelper = new FileHelper($file['tmp_name']);
                 $pdfPath = $fileHelper->storeFile($file);
 
-                if (!$pdfPath || !is_array($pdfPath)) {
+                if (!$pdfPath) {
                     $results['failed'][] = [
                         'filename' => $file['name'],
                         'reason' => $fileHelper->rejectReason ?? 'Failed to store PDF'

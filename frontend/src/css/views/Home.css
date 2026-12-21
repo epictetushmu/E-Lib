@@ -60,6 +60,29 @@
   padding: 3.5rem 1.5rem;
 }
 
+/* Sits right above Featured, which brings its own top padding. */
+.reading-section {
+  padding-bottom: 0;
+}
+
+/* On phones the grid would stack every card in one column and push Featured far down:
+   one swipeable row instead, the next card peeking in to show there's more. */
+@media (max-width: 600px) {
+  .reading-row {
+    grid-auto-flow: column;
+    grid-template-columns: none;
+    grid-auto-columns: 72%;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    overscroll-behavior-x: contain;
+    padding-bottom: 0.75rem;
+  }
+
+  .reading-row > * {
+    scroll-snap-align: start;
+  }
+}
+
 .section-title {
   margin-bottom: 2rem;
 }

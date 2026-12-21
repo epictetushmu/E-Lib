@@ -1,11 +1,11 @@
 { pkgs ? import <nixpkgs> { } }:
 
 let
-  # PHP 8.2 (matches Dockerfile) with the extensions E-Lib actually needs:
+  # PHP 8.4 (matches Dockerfile) with the extensions E-Lib actually needs:
   # mongodb + curl + openssl for the MongoDB/API layer, gd/imagick/exif for
   # thumbnails, zip for archive handling, pcntl for CLI scripts, mbstring for
   # string handling, and the always-on core exts check-system.php probes for.
-  php = pkgs.php82.buildEnv {
+  php = pkgs.php84.buildEnv {
     extensions = { enabled, all }:
       enabled ++ (with all; [
         mongodb
@@ -45,7 +45,7 @@ pkgs.mkShell {
     openssl
     curl
     gitleaks # .githooks/pre-commit secret scan
-    nodejs # for package.json / Playwright E2E tests (qa/tests)
+    nodejs # for package.json / Playwright E2E tests (e2e/tests)
 
     # Playwright's own browser download doesn't run on NixOS (missing FHS
     # shared libs, e.g. libglib-2.0.so.0) — use nixpkgs' prebuilt, patched

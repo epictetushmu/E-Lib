@@ -1,0 +1,129 @@
+/* --- Stat tiles --- */
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(0.5rem, 2vw, 1rem);
+  margin: 1.75rem 0 0;
+}
+
+.tile {
+  padding: 1rem clamp(0.75rem, 2.5vw, 1.25rem);
+  border: 1px solid var(--color-border);
+  border-top: 3px solid var(--color-navy);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+
+.tile dt {
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: var(--color-text-muted);
+}
+
+.tile dd {
+  margin: 0.25rem 0 0;
+  font-family: var(--font-serif);
+  font-size: clamp(1.5rem, 6vw, 2rem);
+  font-weight: 600;
+  line-height: 1.1;
+  color: var(--color-navy);
+  font-variant-numeric: tabular-nums;
+}
+
+.tile dd.late {
+  color: var(--color-danger);
+}
+
+/* --- Ranked lists --- */
+
+.sections {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: 1.25rem;
+  margin-top: 1.5rem;
+}
+
+.sections section {
+  padding: 1.25rem 1.25rem 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  min-width: 0;
+}
+
+.sections h2 {
+  font-size: 1.25rem;
+  margin: 0;
+}
+
+.hint {
+  margin: 0.2rem 0 0.9rem;
+  font-size: 0.85rem;
+}
+
+.empty {
+  margin: 0;
+  padding: 1rem 0;
+  font-style: italic;
+}
+
+.ranked {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: rank;
+}
+
+.ranked li {
+  counter-increment: rank;
+  display: grid;
+  grid-template-columns: 1.6rem minmax(0, 1fr) auto;
+  grid-template-areas:
+    'rank label count'
+    '.    bar   bar';
+  align-items: baseline;
+  column-gap: 0.5rem;
+  padding: 0.45rem 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.ranked li:first-child {
+  border-top: none;
+}
+
+.ranked li::before {
+  content: counter(rank);
+  grid-area: rank;
+  font-size: 0.8rem;
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.label {
+  grid-area: label;
+  overflow-wrap: anywhere;
+}
+
+.count {
+  grid-area: count;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.bar {
+  grid-area: bar;
+  display: block;
+  height: 4px;
+  margin-top: 0.3rem;
+  border-radius: 2px;
+  background: rgba(var(--color-navy-rgb), 0.08);
+}
+
+.bar span {
+  display: block;
+  height: 100%;
+  min-width: 2px;
+  border-radius: 2px;
+  background: var(--color-accent);
+}

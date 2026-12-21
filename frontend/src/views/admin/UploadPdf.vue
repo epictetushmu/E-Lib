@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { reactive, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import * as adminApi from '@/api/admin'
 import { isApiSuccess, requestErrorMessage } from '@/types/api'
 import { useToast } from '@/composables/useToast'
@@ -7,6 +8,7 @@ import { fillEmpty, useCategoryOptions } from '@/composables/useCategoryOptions'
 import CategoryPicker from '@/components/CategoryPicker.vue'
 
 const toast = useToast()
+const { t } = useI18n()
 const availableCategories = useCategoryOptions()
 
 interface PendingFile {
@@ -43,7 +45,7 @@ function titleFromFilename(name: string): string {
 function addFiles(files: File[]) {
   const pdfFiles = files.filter((f) => f.type === 'application/pdf' || /\.pdf$/i.test(f.name))
   if (!pdfFiles.length) {
-    toast.error('Please select supported PDF files only.')
+    toast.error(t('admin.upload.pdfOnly'))
     return
   }
   pdfFiles.forEach((file) => {
@@ -114,19 +116,19 @@ function removeFile(index: number) {
 
 async function handleUpload() {
   if (!pendingFiles.value.length) {
-    toast.error('Please select at least one PDF file to upload.')
+    toast.error(t('admin.upload.noFiles'))
     return
   }
   const missingTitle = pendingFiles.value.some((f) => !f.title.trim())
   if (missingTitle) {
-    toast.error('Please provide titles for all files.')
+    toast.error(t('admin.upload.missingTitles'))
     return
   }
 
   uploading.value = true
   progress.value = 0
   feedbackVariant.value = 'info'
-  feedback.value = 'Uploading files…'
+  feedback.value = t('admin.upload.uploadingFiles')
 
   try {
     const response = await adminApi.uploadBooks(
@@ -168,7 +170,7 @@ async function handleUpload() {
       const failedCount = results.failed.length
       if (failedCount === 0) {
         feedbackVariant.value = 'success'
-        feedback.value = `All ${successCount} books were uploaded successfully!`
+        feedback.value = t('admin.upload.allUploaded', successCount)
         toast.success(feedback.value)
         setTimeout(() => {
           pendingFiles.value = []
@@ -176,15 +178,15 @@ async function handleUpload() {
         }, 2000)
       } else {
         feedbackVariant.value = 'warning'
-        feedback.value = `${successCount} succeeded, ${failedCount} failed.`
+        feedback.value = t('admin.upload.partial', { ok: successCount, failed: failedCount })
       }
     } else {
       feedbackVariant.value = 'danger'
-      feedback.value = 'Upload failed: some or all files could not be processed.'
+      feedback.value = t('admin.upload.failed')
     }
   } catch (err) {
     feedbackVariant.value = 'danger'
-    feedback.value = `Upload failed: ${requestErrorMessage(err, 'Network error')}`
+    feedback.value = t('admin.upload.failedWith', { reason: requestErrorMessage(err, t('admin.upload.networkError')) })
   } finally {
     uploading.value = false
   }
@@ -194,8 +196,8 @@ async function handleUpload() {
 <template>
   <div class="container upload-pdf-page">
     <header class="page-header">
-      <h1>Upload books</h1>
-      <RouterLink to="/admin" class="link-btn">Back to books</RouterLink>
+      <h1>{{ t('admin.shared.uploadBooks') }}</h1>
+      <RouterLink to="/admin" class="link-btn">{{ t('common.backToBooks') }}</RouterLink>
     </header>
 
     <div
@@ -214,8 +216,8 @@ async function handleUpload() {
         data-testid="file-input"
         @change="onFileInput"
       />
-      <p>Drop PDF files here or <label for="pdf-files-input" class="btn btn-outline">Choose files</label></p>
-      <p class="drop-hint">Title, author, ISBN and description are filled in from each PDF where possible.</p>
+      <p>{{ t('admin.upload.dropHere') }} <label for="pdf-files-input" class="btn btn-outline">{{ t('admin.upload.chooseFiles') }}</label></p>
+      <p class="drop-hint">{{ t('admin.upload.dropHint') }}</p>
     </div>
 
     <ul v-if="pendingFiles.length" class="files-list">
@@ -228,62 +230,62 @@ async function handleUpload() {
       >
         <div class="file-row-header">
           <span class="file-name">{{ item.file.name }}</span>
-          <button type="button" class="btn-close" :aria-label="`Remove ${item.file.name}`" @click="removeFile(index)">
+          <button type="button" class="btn-close" :aria-label="t('admin.upload.remove', { name: item.file.name })" @click="removeFile(index)">
             &times;
           </button>
         </div>
         <div class="file-fields">
           <label class="field wide">
-            <span>Title</span>
+            <span>{{ t('common.title') }}</span>
             <input v-model="item.title" type="text" required :data-testid="`file-title-input-${index}`" />
           </label>
           <label class="field">
-            <span>Author</span>
+            <span>{{ t('common.author') }}</span>
             <input v-model="item.author" type="text" :data-testid="`file-author-input-${index}`" />
           </label>
           <label class="field">
-            <span>Year</span>
+            <span>{{ t('common.year') }}</span>
             <input v-model="item.year" type="text" inputmode="numeric" />
           </label>
           <label class="field">
-            <span>ISBN</span>
+            <span>{{ t('common.isbn') }}</span>
             <input v-model="item.isbn" type="text" />
           </label>
           <label class="field full">
-            <span>Description</span>
+            <span>{{ t('common.description') }}</span>
             <textarea v-model="item.description" rows="3"></textarea>
           </label>
           <div class="field full">
-            <label :for="`file-categories-${index}`">Categories</label>
+            <label :for="`file-categories-${index}`">{{ t('common.categories') }}</label>
             <CategoryPicker
               :id="`file-categories-${index}`"
               v-model="item.categories"
               :options="availableCategories"
-              placeholder="Add a category"
+              :placeholder="t('admin.upload.addCategory')"
             />
           </div>
         </div>
-        <p v-if="item.lookedUp" class="file-source">Details filled from Google Books / Open Library. Check they match this book.</p>
+        <p v-if="item.lookedUp" class="file-source">{{ t('admin.upload.lookedUp') }}</p>
         <p v-if="item.reason" class="file-reason">{{ item.reason }}</p>
       </li>
     </ul>
 
     <template v-if="pendingFiles.length">
       <fieldset class="defaults">
-        <legend>For every file</legend>
+        <legend>{{ t('admin.upload.forEveryFile') }}</legend>
         <div class="field">
-          <label for="default-categories">Also add categories</label>
+          <label for="default-categories">{{ t('admin.upload.alsoAddCategories') }}</label>
           <CategoryPicker
             id="default-categories"
             v-model="defaults.categories"
             :options="availableCategories"
-            placeholder="e.g. a course name"
+            :placeholder="t('admin.upload.defaultCategoriesPlaceholder')"
           />
         </div>
         <label class="check"
-          ><input v-model="defaults.status" type="checkbox" true-value="public" false-value="draft" /> Publish right away</label
+          ><input v-model="defaults.status" type="checkbox" true-value="public" false-value="draft" /> {{ t('admin.upload.publishNow') }}</label
         >
-        <label class="check"><input v-model="defaults.downloadable" type="checkbox" /> Allow download</label>
+        <label class="check"><input v-model="defaults.downloadable" type="checkbox" /> {{ t('admin.upload.allowDownload') }}</label>
       </fieldset>
 
       <div v-if="uploading || feedback" class="upload-status">
@@ -308,7 +310,7 @@ async function handleUpload() {
           data-testid="upload-button"
           @click="handleUpload"
         >
-          {{ uploading ? 'Uploading…' : `Upload ${pendingFiles.length} ${pendingFiles.length === 1 ? 'book' : 'books'}` }}
+          {{ uploading ? t('admin.upload.uploading') : t('admin.upload.uploadN', pendingFiles.length) }}
         </button>
       </div>
     </template>

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 defineOptions({ inheritAttrs: false })
 
@@ -12,12 +13,13 @@ const props = withDefaults(
   }>(),
   {
     options: () => [],
-    placeholder: 'Add a category',
+    placeholder: undefined,
     id: undefined,
   },
 )
 
 const emit = defineEmits<{ 'update:modelValue': [string[]] }>()
+const { t } = useI18n()
 
 const root = ref<HTMLElement | null>(null)
 const inputEl = ref<HTMLInputElement | null>(null)
@@ -125,7 +127,7 @@ function handleBackspace() {
     <ul class="cp-field" @click="focusAndOpen">
       <li v-for="category in modelValue" :key="category" class="cp-chip">
         <span>{{ category }}</span>
-        <button type="button" class="cp-chip-remove" :aria-label="`Remove ${category}`" @click.stop="removeCategory(category)">
+        <button type="button" class="cp-chip-remove" :aria-label="t('categoryPicker.remove', { name: category })" @click.stop="removeCategory(category)">
           &times;
         </button>
       </li>
@@ -139,7 +141,7 @@ function handleBackspace() {
           role="combobox"
           aria-autocomplete="list"
           :aria-expanded="menuOpen"
-          :placeholder="modelValue.length ? '' : placeholder"
+          :placeholder="modelValue.length ? '' : (placeholder ?? t('categoryPicker.addCategory'))"
           @focus="openMenu"
           @keydown.enter.prevent="commitQuery"
           @keydown.backspace="handleBackspace"
@@ -159,7 +161,7 @@ function handleBackspace() {
         {{ option }}
       </li>
       <li v-if="canCreate" role="option" class="cp-option cp-option-create" @mousedown.prevent="commitQuery">
-        Create “{{ trimmedQuery }}”
+        {{ t('categoryPicker.create', { name: trimmedQuery }) }}
       </li>
     </ul>
   </div>
