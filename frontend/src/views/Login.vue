@@ -1,16 +1,18 @@
 <script setup lang="ts">
 import { onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import LoginForm from '@/components/LoginForm.vue'
 import { useToast } from '@/composables/useToast'
 
 const route = useRoute()
 const router = useRouter()
 const toast = useToast()
+const { t } = useI18n()
 
 onMounted(() => {
   if (route.query.reason === 'session_expired') {
-    toast.info('Your session expired. Please log in again.')
+    toast.info(t('auth.sessionExpired'))
   }
 })
 

@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { LOAN_STATUS_LABELS, type LoanRecord } from '@/types/book'
+import { useI18n } from 'vue-i18n'
+import type { LoanRecord } from '@/types/book'
 
 const props = defineProps<{ status: LoanRecord['status'] }>()
+const { t } = useI18n()
 
 /** held = waiting for the reader, out = in their hands, late = overdue, past = finished. */
 const tone = computed(() => {
@@ -21,7 +23,7 @@ const tone = computed(() => {
 </script>
 
 <template>
-  <span class="loan-status" :class="`tone-${tone}`">{{ LOAN_STATUS_LABELS[status] }}</span>
+  <span class="loan-status" :class="`tone-${tone}`">{{ t(`loanStatus.${status}`) }}</span>
 </template>
 
 <style scoped>

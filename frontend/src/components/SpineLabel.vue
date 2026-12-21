@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 /** A physical book's call number set like the sticker on its spine: one line per part. */
 const props = defineProps<{ callNumber: string }>()
+const { t } = useI18n()
 const lines = computed(() => props.callNumber.trim().split(/\s+/))
 </script>
 
 <template>
-  <span class="spine-label" :aria-label="`Shelf ${callNumber}`">
+  <span class="spine-label" :aria-label="t('bookCard.shelf', { callNumber })">
     <span v-for="(line, i) in lines" :key="i" aria-hidden="true">{{ line }}</span>
   </span>
 </template>

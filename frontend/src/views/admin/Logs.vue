@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import * as adminApi from '@/api/admin'
 import { isApiSuccess, requestErrorMessage } from '@/types/api'
 import { useToast } from '@/composables/useToast'
@@ -7,6 +8,7 @@ import { downloadBlob } from '@/utils/dom'
 import { shortDateTime } from '@/utils/date'
 
 const toast = useToast()
+const { t } = useI18n()
 
 type Tab = 'errors' | 'requests' | 'system'
 const activeTab = ref<Tab>('errors')
@@ -19,10 +21,10 @@ const autoRefresh = ref(false)
 let refreshTimer: ReturnType<typeof setInterval> | null = null
 
 const systemInfo = computed(() => ({
-  'Page loaded': shortDateTime(new Date().toISOString()),
-  Browser: navigator.userAgent,
-  'Screen resolution': `${window.screen.width}x${window.screen.height}`,
-  'Cookies enabled': navigator.cookieEnabled ? 'Yes' : 'No',
+  [t('admin.logs.pageLoaded')]: shortDateTime(new Date().toISOString()),
+  [t('admin.logs.browser')]: navigator.userAgent,
+  [t('admin.logs.screenResolution')]: `${window.screen.width}x${window.screen.height}`,
+  [t('admin.logs.cookiesEnabled')]: navigator.cookieEnabled ? t('admin.logs.yes') : t('admin.logs.no'),
 }))
 
 function lineVariant(line: string): string {
@@ -42,10 +44,10 @@ async function loadLogs() {
       errorLines.value = Array.isArray(body.data.errors) ? body.data.errors : [String(body.data.errors)]
       requestLines.value = Array.isArray(body.data.requests) ? body.data.requests : [String(body.data.requests)]
     } else {
-      loadError.value = 'Failed to load logs.'
+      loadError.value = t('admin.logs.loadFailed')
     }
   } catch (err) {
-    loadError.value = requestErrorMessage(err, 'Failed to load logs.')
+    loadError.value = requestErrorMessage(err, t('admin.logs.loadFailed'))
   } finally {
     loading.value = false
   }
@@ -81,7 +83,7 @@ function downloadActiveTab() {
 
 async function refresh() {
   await loadLogs()
-  toast.success('Logs refreshed')
+  toast.success(t('admin.logs.refreshed'))
 }
 
 onBeforeUnmount(() => {
@@ -93,41 +95,41 @@ onMounted(loadLogs)
 
 <template>
   <div class="container logs-page">
-    <h1>System Logs</h1>
-    <p class="text-muted">Review system logs for troubleshooting and monitoring.</p>
+    <h1>{{ t('admin.logs.heading') }}</h1>
+    <p class="text-muted">{{ t('admin.logs.intro') }}</p>
 
     <div class="logs-layout">
       <div class="logs-sidebar">
         <div class="tabs-vertical">
-          <button type="button" :class="{ active: activeTab === 'errors' }" @click="activeTab = 'errors'">Error Logs</button>
-          <button type="button" :class="{ active: activeTab === 'requests' }" @click="activeTab = 'requests'">Request Logs</button>
-          <button type="button" :class="{ active: activeTab === 'system' }" @click="activeTab = 'system'">System Info</button>
+          <button type="button" :class="{ active: activeTab === 'errors' }" @click="activeTab = 'errors'">{{ t('admin.logs.errorLogs') }}</button>
+          <button type="button" :class="{ active: activeTab === 'requests' }" @click="activeTab = 'requests'">{{ t('admin.logs.requestLogs') }}</button>
+          <button type="button" :class="{ active: activeTab === 'system' }" @click="activeTab = 'system'">{{ t('admin.logs.systemInfo') }}</button>
         </div>
         <div class="sidebar-actions">
-          <button type="button" class="btn btn-outline full-width" @click="refresh">Refresh Logs</button>
-          <button type="button" class="btn btn-outline full-width" @click="downloadActiveTab">Download Logs</button>
+          <button type="button" class="btn btn-outline full-width" @click="refresh">{{ t('admin.logs.refresh') }}</button>
+          <button type="button" class="btn btn-outline full-width" @click="downloadActiveTab">{{ t('admin.logs.download') }}</button>
         </div>
       </div>
 
       <div class="card logs-content-card">
         <div class="logs-content-header">
-          <h3>{{ activeTab === 'errors' ? 'Error Logs' : activeTab === 'requests' ? 'Request Logs' : 'System Info' }}</h3>
+          <h3>{{ activeTab === 'errors' ? t('admin.logs.errorLogs') : activeTab === 'requests' ? t('admin.logs.requestLogs') : t('admin.logs.systemInfo') }}</h3>
           <label class="auto-refresh-toggle">
             <input v-model="autoRefresh" type="checkbox" @change="toggleAutoRefresh" />
-            Auto-refresh
+            {{ t('admin.logs.autoRefresh') }}
           </label>
         </div>
 
-        <div v-if="loading" class="spinner" role="status" aria-label="Loading logs"></div>
+        <div v-if="loading" class="spinner" role="status" :aria-label="t('admin.logs.loading')"></div>
         <p v-else-if="loadError" class="alert alert-danger">{{ loadError }}</p>
 
         <div v-else class="log-content">
           <template v-if="activeTab === 'errors'">
-            <p v-if="!errorLines.length" class="text-muted">No error logs available</p>
+            <p v-if="!errorLines.length" class="text-muted">{{ t('admin.logs.noErrors') }}</p>
             <div v-for="(line, i) in errorLines" :key="i" class="log-line" :class="lineVariant(line)">{{ line }}</div>
           </template>
           <template v-else-if="activeTab === 'requests'">
-            <p v-if="!requestLines.length" class="text-muted">No request logs available</p>
+            <p v-if="!requestLines.length" class="text-muted">{{ t('admin.logs.noRequests') }}</p>
             <div v-for="(line, i) in requestLines" :key="i" class="log-line">{{ line }}</div>
           </template>
           <template v-else>

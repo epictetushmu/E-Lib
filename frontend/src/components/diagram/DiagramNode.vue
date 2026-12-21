@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { Handle, useVueFlow, type NodeProps } from '@vue-flow/core'
 import { SIDE_POSITION, flowOutline, isFlowKind, nodeHtml, nodeSize, sidePanelKind, type DiagramNode, type Side } from '@/utils/diagram'
 
@@ -8,6 +9,7 @@ export type DiagramNodeData = Omit<DiagramNode, 'id' | 'x' | 'y'> & { editing?: 
 
 const props = defineProps<NodeProps<DiagramNodeData>>()
 const { updateNodeData } = useVueFlow()
+const { t } = useI18n()
 
 const size = computed(() => nodeSize(props.data))
 const html = computed(() => nodeHtml({ ...props.data, id: props.id, x: 0, y: 0 }, true))
@@ -63,7 +65,7 @@ function cancel() {
       v-model="draft"
       class="dg-inline-input nodrag nopan"
       :class="`dg-inline-${data.kind}`"
-      aria-label="Shape text"
+      :aria-label="t('diagram.shapeText')"
       @keydown.enter.exact="isFlowKind(data.kind) && ($event.preventDefault(), commit())"
       @keydown.esc.stop.prevent="cancel"
       @blur="commit"

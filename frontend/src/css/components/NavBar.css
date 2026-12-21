@@ -94,11 +94,39 @@
   border-radius: 0 var(--radius) var(--radius) 0;
 }
 
+.lang-switch {
+  display: flex;
+  margin-left: auto;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: var(--radius);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.lang-btn {
+  background: none;
+  border: none;
+  color: #d8dde5;
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  padding: 0.35rem 0.6rem;
+  cursor: pointer;
+}
+
+.lang-btn:hover {
+  color: #fff;
+}
+
+.lang-btn[aria-pressed='true'] {
+  background: var(--color-accent);
+  color: var(--color-navy);
+}
+
 .auth-area {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  margin-left: auto;
   position: relative;
 }
 
@@ -196,8 +224,12 @@
     min-width: 0;
   }
 
-  .auth-area {
+  .lang-switch {
+    align-self: flex-start;
     margin-left: 0;
+  }
+
+  .auth-area {
     flex-wrap: wrap;
   }
 

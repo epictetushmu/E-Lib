@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { reactive, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import * as reviewsApi from '@/api/reviews'
 import type { Review } from '@/types/review'
 import { useAuthStore } from '@/stores/auth'
@@ -13,6 +14,7 @@ const props = defineProps<{ reviews: Review[]; bookId: string }>()
 const emit = defineEmits<{ changed: [] }>()
 
 const auth = useAuthStore()
+const { t } = useI18n()
 const { busy, write } = useReplyWrite(() => emit('changed'))
 
 /** The review whose reply box is open (keyed by the review author's id), and the drafts. */
@@ -28,8 +30,8 @@ function editMyReview() {
 }
 
 async function deleteMyReview() {
-  if (!window.confirm('Delete your review? Its replies will be deleted too.')) return
-  await write(() => reviewsApi.deleteReview(props.bookId), 'Review deleted', 'Could not delete your review')
+  if (!window.confirm(t('reviews.confirmDeleteReview'))) return
+  await write(() => reviewsApi.deleteReview(props.bookId), t('reviews.reviewDeleted'), t('reviews.deleteReviewFailed'))
 }
 
 async function postReply(review: Review) {
@@ -37,8 +39,8 @@ async function postReply(review: Review) {
   if (!text) return
   const ok = await write(
     () => reviewsApi.addReply(props.bookId, review.user_id, null, text),
-    'Reply posted',
-    'Could not post your reply',
+    t('reviews.replyPosted'),
+    t('reviews.postReplyFailed'),
   )
   if (ok) {
     drafts[review.user_id] = ''
@@ -49,8 +51,8 @@ async function postReply(review: Review) {
 
 <template>
   <div class="review-list">
-    <h3>Reviews</h3>
-    <p v-if="!reviews.length" class="text-muted">No reviews yet.</p>
+    <h3>{{ t('reviews.title') }}</h3>
+    <p v-if="!reviews.length" class="text-muted">{{ t('reviews.empty') }}</p>
     <ul v-else class="reviews">
       <li v-for="review in reviews" :key="review.user_id" class="review" data-testid="review">
         <div class="review-header">
@@ -69,10 +71,10 @@ async function postReply(review: Review) {
             data-testid="review-reply-button"
             @click="replyingTo = replyingTo === review.user_id ? null : review.user_id"
           >
-            Reply
+            {{ t('reviews.reply') }}
           </button>
           <template v-if="review.user_id === auth.claims?.user_id">
-            <button type="button" class="link-btn" data-testid="edit-review-button" @click="editMyReview">Edit</button>
+            <button type="button" class="link-btn" data-testid="edit-review-button" @click="editMyReview">{{ t('common.edit') }}</button>
             <button
               type="button"
               class="link-btn danger"
@@ -80,7 +82,7 @@ async function postReply(review: Review) {
               data-testid="delete-review-button"
               @click="deleteMyReview"
             >
-              Delete
+              {{ t('common.delete') }}
             </button>
           </template>
         </div>
@@ -88,25 +90,25 @@ async function postReply(review: Review) {
         <ol
           v-if="topLevel(review).length || replyingTo === review.user_id"
           class="thread"
-          :aria-label="`Replies to ${review.username}`"
+          :aria-label="t('reviews.repliesTo', { name: review.username })"
         >
           <li v-if="replyingTo === review.user_id" class="reply">
             <form class="reply-form" @submit.prevent="postReply(review)">
-              <label class="visually-hidden" :for="`reply-${review.user_id}`">Reply to {{ review.username }}</label>
+              <label class="visually-hidden" :for="`reply-${review.user_id}`">{{ t('reviews.replyTo', { name: review.username }) }}</label>
               <textarea
                 :id="`reply-${review.user_id}`"
                 v-model="drafts[review.user_id]"
                 rows="2"
                 maxlength="2000"
                 required
-                :placeholder="`Reply to ${review.username}`"
+                :placeholder="t('reviews.replyTo', { name: review.username })"
                 data-testid="review-reply-input"
               ></textarea>
               <div class="reply-form-actions">
                 <button type="submit" class="btn btn-primary btn-sm" :disabled="busy" data-testid="review-post-reply-button">
-                  Post reply
+                  {{ t('reviews.postReply') }}
                 </button>
-                <button type="button" class="btn btn-outline btn-sm" @click="replyingTo = null">Cancel</button>
+                <button type="button" class="btn btn-outline btn-sm" @click="replyingTo = null">{{ t('common.cancel') }}</button>
               </div>
             </form>
           </li>

@@ -2,6 +2,7 @@ import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 import App from './App.vue'
 import router from './router'
+import i18n from './i18n'
 import '@/css/main.css'
 
 // A tab opened before a rebuild/deploy still asks for the old hashed chunks, which no longer exist.
@@ -22,5 +23,6 @@ const app = createApp(App)
 
 app.use(createPinia())
 app.use(router)
+app.use(i18n)
 
 app.mount('#app')

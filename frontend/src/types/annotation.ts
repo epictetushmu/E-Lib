@@ -1,8 +1,8 @@
 export const HIGHLIGHT_COLORS = [
-  { id: 'saffron', label: 'Saffron' },
-  { id: 'olive', label: 'Olive' },
-  { id: 'aegean', label: 'Aegean' },
-  { id: 'rose', label: 'Rose' },
+  { id: 'saffron' },
+  { id: 'olive' },
+  { id: 'aegean' },
+  { id: 'rose' },
 ] as const
 
 export type HighlightColor = (typeof HIGHLIGHT_COLORS)[number]['id']

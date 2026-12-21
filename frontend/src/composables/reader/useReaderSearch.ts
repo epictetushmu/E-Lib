@@ -3,6 +3,7 @@ import type { PDFDocumentProxy, PageViewport } from 'pdfjs-dist'
 import type { TextItem } from 'pdfjs-dist/types/src/display/api'
 import { scrollWithin } from '@/utils/dom'
 import { placeOverPdfRect } from './pdfGeometry'
+import { t } from '@/i18n'
 
 /** One occurrence of the search term; rects are in PDF user space ([x1, y1, x2, y2]), one per text run it spans. */
 export interface SearchMatch {
@@ -66,10 +67,10 @@ export function useReaderSearch(pdfDoc: Ref<PDFDocumentProxy | null>) {
   let scrollToCurrent = false
 
   const status = computed(() => {
-    if (searching.value) return 'Searching…'
+    if (searching.value) return t('reader.searching')
     if (!searchedTerm.value) return ''
-    if (!matches.value.length) return 'No matches'
-    return `${current.value + 1} of ${matches.value.length}`
+    if (!matches.value.length) return t('reader.noMatches')
+    return t('reader.matchPosition', { current: current.value + 1, total: matches.value.length })
   })
 
   // Editing the query drops the old highlights so they never disagree with what's typed.

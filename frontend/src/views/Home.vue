@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import * as booksApi from '@/api/books'
 import { isApiSuccess } from '@/types/api'
 import type { Book, ReadingListItem } from '@/types/book'
@@ -9,10 +10,12 @@ import LoginForm from '@/components/LoginForm.vue'
 import SignupForm from '@/components/SignupForm.vue'
 
 const auth = useAuthStore()
+const { t } = useI18n()
 
 const books = ref<Book[]>([])
 const loading = ref(true)
-const loadError = ref('')
+/** Message key, so it follows a language switch. */
+const loadError = ref<'' | 'home.noFeatured' | 'home.featuredError'>('')
 
 const showAuthModal = ref(false)
 const authModalDismissed = ref(false)
@@ -26,10 +29,10 @@ async function loadFeatured() {
     const body = response.data
     books.value = isApiSuccess(body) ? body.data : []
     if (!books.value.length) {
-      loadError.value = 'No featured books available.'
+      loadError.value = 'home.noFeatured'
     }
   } catch {
-    loadError.value = 'An error occurred while fetching featured books.'
+    loadError.value = 'home.featuredError'
   } finally {
     loading.value = false
   }
@@ -79,16 +82,16 @@ onUnmounted(() => {
   <div>
     <section class="hero">
       <div class="container hero-inner">
-        <p class="hero-kicker">Epictetus Library · Hellenic Mediterranean University</p>
-        <h1>Only the educated are free.</h1>
-        <p class="hero-attribution">Epictetus, Discourses</p>
+        <p class="hero-kicker">{{ t('home.kicker') }}</p>
+        <h1>{{ t('home.quote') }}</h1>
+        <p class="hero-attribution">{{ t('home.attribution') }}</p>
         <div class="meander meander--on-dark hero-rule"></div>
         <p class="tagline">
-          Search, read and annotate the university's digital collection — straight in your browser.
+          {{ t('home.tagline') }}
         </p>
         <div class="hero-actions">
-          <a href="#featured" class="btn btn-primary">Browse the collection</a>
-          <RouterLink to="/search" class="btn btn-outline hero-btn-light">Search the catalog</RouterLink>
+          <a href="#featured" class="btn btn-primary">{{ t('home.browseCollection') }}</a>
+          <RouterLink to="/search" class="btn btn-outline hero-btn-light">{{ t('home.searchCatalog') }}</RouterLink>
         </div>
       </div>
     </section>
@@ -99,7 +102,7 @@ onUnmounted(() => {
       aria-labelledby="continue-reading-title"
       data-testid="continue-reading"
     >
-      <h2 id="continue-reading-title" class="section-title">Continue reading</h2>
+      <h2 id="continue-reading-title" class="section-title">{{ t('home.continueReading') }}</h2>
       <div class="grid-books reading-row">
         <BookCard
           v-for="item in reading"
@@ -107,22 +110,22 @@ onUnmounted(() => {
           :book="item"
           :progress="{ page: item.page, total: item.total_pages }"
           :to="item.can_read ? { path: `/read/${item._id}`, query: { page: item.page } } : `/books/${item._id}`"
-          :link-label="item.can_read ? 'Continue reading' : 'Borrow again to keep reading'"
+          :link-label="item.can_read ? t('home.continueReading') : t('home.borrowAgain')"
         />
       </div>
     </section>
 
     <section id="featured" class="container featured-section" data-testid="featured-section">
-      <h2 class="section-title">Featured Collection</h2>
+      <h2 class="section-title">{{ t('home.featured') }}</h2>
 
       <div
         v-if="loading"
         class="spinner"
         role="status"
-        aria-label="Loading featured books"
+        :aria-label="t('home.loadingFeatured')"
         data-testid="featured-loading"
       ></div>
-      <p v-else-if="loadError" class="text-muted centered" data-testid="featured-error">{{ loadError }}</p>
+      <p v-else-if="loadError" class="text-muted centered" data-testid="featured-error">{{ t(loadError) }}</p>
       <div v-else class="grid-books" data-testid="featured-grid">
         <BookCard v-for="book in books" :key="String(book._id)" :book="book" />
       </div>
@@ -130,7 +133,7 @@ onUnmounted(() => {
 
     <div v-if="showAuthModal" class="modal-overlay" @click.self="dismissModal">
       <div class="modal-panel card">
-        <button type="button" class="modal-close" aria-label="Close" @click="dismissModal">&times;</button>
+        <button type="button" class="modal-close" :aria-label="t('common.close')" @click="dismissModal">&times;</button>
         <LoginForm v-if="authTab === 'login'" @success="dismissModal" @switch-to-signup="authTab = 'signup'" />
         <SignupForm v-else @switch-to-login="authTab = 'login'" />
       </div>

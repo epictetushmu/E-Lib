@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, markRaw, nextTick, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { ConnectionMode, VueFlow, useVueFlow, type Connection, type Edge, type GraphEdge, type GraphNode, type Node } from '@vue-flow/core'
 import '@vue-flow/core/dist/style.css'
 import '@/css/diagram-shapes.css'
@@ -8,7 +9,6 @@ import DiagramEdgeView, { type DiagramEdgeData } from './DiagramEdge.vue'
 import {
   EDGE_KINDS,
   EDITOR_MARKERS,
-  NODE_KINDS,
   defaultEdgeKind,
   flowOutline,
   isFlowKind,
@@ -32,6 +32,7 @@ import {
  */
 const props = defineProps<{ doc?: DiagramDoc; editing?: boolean }>()
 const emit = defineEmits<{ insert: [doc: DiagramDoc]; close: [] }>()
+const { t } = useI18n()
 
 let counter = 0
 const newId = (prefix: string) => `${prefix}${Date.now().toString(36)}${(counter++).toString(36)}`
@@ -89,10 +90,10 @@ const markers = markerDefs(EDITOR_MARKERS)
 /* ---------- Shape sets ---------- */
 
 const SETS = {
-  flowchart: { name: 'Flowchart', kinds: ['terminal', 'step', 'decision', 'io'] },
-  uml: { name: 'UML', kinds: ['class'] },
-  database: { name: 'Database', kinds: ['table'] },
-} satisfies Record<string, { name: string; kinds: NodeKind[] }>
+  flowchart: { kinds: ['terminal', 'step', 'decision', 'io'] },
+  uml: { kinds: ['class'] },
+  database: { kinds: ['table'] },
+} satisfies Record<string, { kinds: NodeKind[] }>
 type SetId = keyof typeof SETS
 
 function initialSet(): SetId {
@@ -103,7 +104,7 @@ function initialSet(): SetId {
 }
 const activeSet = ref<SetId>(initialSet())
 
-const shapeLabel = (kind: NodeKind) => NODE_KINDS[kind].name
+const shapeLabel = (kind: NodeKind) => t(`diagram.kinds.${kind}`)
 
 /* ---------- Adding shapes ---------- */
 
@@ -115,7 +116,8 @@ function placeAfter(from: GraphNode<DiagramNodeData>, kind: NodeKind) {
   const size = nodeSize({ kind, label: '' })
   const outgoing = edges.value.filter((e) => e.source === from.id).length
   const isDecision = from.data.kind === 'decision'
-  const label = isDecision ? (['Yes', 'No'][outgoing] ?? '') : ''
+  // The branch labels become the reader's own diagram text, so they're written in the language in use.
+  const label = isDecision ? ([t('diagram.yes'), t('diagram.no')][outgoing] ?? '') : ''
   if (isDecision && outgoing === 1) {
     return { x: from.position.x + fromSize.w + 72, y: from.position.y + fromSize.h / 2 - size.h / 2, sides: ['r', 'l'] as Side[], label }
   }
@@ -255,7 +257,9 @@ const targetLabel = endLabel('targetLabel')
 
 const edgeGroups = computed(() => {
   const groups: Record<string, { id: EdgeKind; name: string }[]> = {}
-  for (const [id, spec] of Object.entries(EDGE_KINDS)) (groups[spec.group] ??= []).push({ id: id as EdgeKind, name: spec.name })
+  for (const [id, spec] of Object.entries(EDGE_KINDS)) {
+    ;(groups[t(`diagram.groups.${spec.group}`)] ??= []).push({ id: id as EdgeKind, name: t(`diagram.edges.${id}`) })
+  }
   return groups
 })
 
@@ -343,24 +347,24 @@ onMounted(() => dialog.value?.showModal())
     <svg class="dg-marker-defs" aria-hidden="true"><defs v-html="markers"></defs></svg>
 
     <div class="dg-head dialog-head">
-      <h2 id="diagram-editor-title">{{ editing ? 'Edit diagram' : 'Diagram' }}</h2>
-      <button type="button" class="dg-close dialog-close" aria-label="Close" @click="emit('close')">&times;</button>
+      <h2 id="diagram-editor-title">{{ editing ? t('diagram.editTitle') : t('diagram.title') }}</h2>
+      <button type="button" class="dg-close dialog-close" :aria-label="t('common.close')" @click="emit('close')">&times;</button>
     </div>
 
     <div class="dg-toolbar">
-      <div class="dg-sets" role="tablist" aria-label="Shape set">
+      <div class="dg-sets" role="tablist" :aria-label="t('diagram.shapeSet')">
         <button
-          v-for="(set, id) in SETS"
+          v-for="(_set, id) in SETS"
           :key="id"
           type="button"
           role="tab"
           :aria-selected="activeSet === id"
           @click="activeSet = id"
         >
-          {{ set.name }}
+          {{ t(`diagram.sets.${id}`) }}
         </button>
       </div>
-      <div class="dg-shapes" role="group" aria-label="Add a shape">
+      <div class="dg-shapes" role="group" :aria-label="t('diagram.addShape')">
         <button v-for="kind in SETS[activeSet].kinds" :key="kind" type="button" class="dg-shape-btn" @click="addShape(kind)">
           <!-- eslint-disable-next-line vue/no-v-html -- fixed outline markup -->
           <svg v-if="isFlowKind(kind)" :class="['dg-kind-icon', `dg-shape-${kind}`]" :viewBox="`0 0 ${nodeSize({ kind, label: '' }).w} ${nodeSize({ kind, label: '' }).h}`" aria-hidden="true" v-html="flowOutline(kind)"></svg>
@@ -369,12 +373,12 @@ onMounted(() => dialog.value?.showModal())
         </button>
         <button v-if="activeSet === 'uml'" type="button" class="dg-shape-btn" @click="addShape('class', { stereotype: 'interface' })">
           <span class="dg-kind-glyph dg-glyph-class" aria-hidden="true"></span>
-          Interface
+          {{ t('diagram.interface') }}
         </button>
       </div>
-      <div class="dg-shapes dg-shapes-common" role="group" aria-label="Add text">
-        <button type="button" class="dg-shape-btn" @click="addShape('text')"><span class="dg-kind-glyph dg-glyph-text" aria-hidden="true">T</span>Text</button>
-        <button type="button" class="dg-shape-btn" @click="addShape('note')"><span class="dg-kind-glyph dg-glyph-note" aria-hidden="true"></span>Note</button>
+      <div class="dg-shapes dg-shapes-common" role="group" :aria-label="t('diagram.addText')">
+        <button type="button" class="dg-shape-btn" @click="addShape('text')"><span class="dg-kind-glyph dg-glyph-text" aria-hidden="true">T</span>{{ t('diagram.kinds.text') }}</button>
+        <button type="button" class="dg-shape-btn" @click="addShape('note')"><span class="dg-kind-glyph dg-glyph-note" aria-hidden="true"></span>{{ t('diagram.kinds.note') }}</button>
       </div>
     </div>
 
@@ -394,99 +398,99 @@ onMounted(() => dialog.value?.showModal())
           @pane-ready="fitView({ padding: 0.25, maxZoom: 1 })"
           @node-double-click="onNodeDoubleClick"
         />
-        <p v-if="!nodes.length" class="dg-empty-hint">Pick a shape above to start. You can mix flowchart, UML and database shapes.</p>
+        <p v-if="!nodes.length" class="dg-empty-hint">{{ t('diagram.emptyHint') }}</p>
       </div>
 
-      <aside class="dg-panel" aria-label="Selected item">
+      <aside class="dg-panel" :aria-label="t('diagram.selectedItem')">
         <template v-if="selectedNode">
           <h3>{{ shapeLabel(selectedNode.data.kind) }}</h3>
 
           <template v-if="selectedNode.data.kind === 'class'">
-            <label for="dg-name">Name</label>
+            <label for="dg-name">{{ t('diagram.name') }}</label>
             <input id="dg-name" ref="nameField" v-model="nodeLabel" type="text" placeholder="Book" />
-            <label for="dg-stereotype">Kind</label>
+            <label for="dg-stereotype">{{ t('diagram.kind') }}</label>
             <select id="dg-stereotype" v-model="stereotype">
-              <option value="">Class</option>
-              <option value="interface">Interface</option>
-              <option value="abstract">Abstract class</option>
+              <option value="">{{ t('diagram.kinds.class') }}</option>
+              <option value="interface">{{ t('diagram.interface') }}</option>
+              <option value="abstract">{{ t('diagram.abstract') }}</option>
             </select>
-            <label for="dg-attributes">Attributes <small>one per line</small></label>
+            <label for="dg-attributes">{{ t('diagram.attributes') }} <small>{{ t('diagram.onePerLine') }}</small></label>
             <textarea id="dg-attributes" v-model="attributes" rows="4" placeholder="- title: string&#10;- year: int"></textarea>
-            <label for="dg-methods">Methods <small>one per line</small></label>
+            <label for="dg-methods">{{ t('diagram.methods') }} <small>{{ t('diagram.onePerLine') }}</small></label>
             <textarea id="dg-methods" v-model="methods" rows="3" placeholder="+ borrow(user): Loan"></textarea>
           </template>
 
           <template v-else-if="selectedNode.data.kind === 'table'">
-            <label for="dg-name">Table name</label>
+            <label for="dg-name">{{ t('diagram.tableName') }}</label>
             <input id="dg-name" ref="nameField" v-model="nodeLabel" type="text" placeholder="books" />
             <table class="dg-columns">
               <thead>
-                <tr><th>Column</th><th>Type</th><th title="Primary key">PK</th><th title="Foreign key">FK</th><th><span class="visually-hidden">Remove</span></th></tr>
+                <tr><th>{{ t('diagram.column') }}</th><th>{{ t('diagram.type') }}</th><th :title="t('diagram.primaryKey')">PK</th><th :title="t('diagram.foreignKey')">FK</th><th><span class="visually-hidden">{{ t('diagram.remove') }}</span></th></tr>
               </thead>
               <tbody>
                 <tr v-for="(col, i) in columns" :key="i">
-                  <td><input :value="col.name" type="text" aria-label="Column name" placeholder="name" @input="setColumn(i, { name: ($event.target as HTMLInputElement).value })" /></td>
-                  <td><input :value="col.type" type="text" list="dg-types" aria-label="Column type" placeholder="text" @input="setColumn(i, { type: ($event.target as HTMLInputElement).value })" /></td>
-                  <td><input :checked="col.pk" type="checkbox" aria-label="Primary key" @change="setColumn(i, { pk: ($event.target as HTMLInputElement).checked })" /></td>
-                  <td><input :checked="col.fk" type="checkbox" aria-label="Foreign key" @change="setColumn(i, { fk: ($event.target as HTMLInputElement).checked })" /></td>
-                  <td><button type="button" class="dg-remove" aria-label="Remove column" @click="removeColumn(i)">&times;</button></td>
+                  <td><input :value="col.name" type="text" :aria-label="t('diagram.columnName')" placeholder="name" @input="setColumn(i, { name: ($event.target as HTMLInputElement).value })" /></td>
+                  <td><input :value="col.type" type="text" list="dg-types" :aria-label="t('diagram.columnType')" placeholder="text" @input="setColumn(i, { type: ($event.target as HTMLInputElement).value })" /></td>
+                  <td><input :checked="col.pk" type="checkbox" :aria-label="t('diagram.primaryKey')" @change="setColumn(i, { pk: ($event.target as HTMLInputElement).checked })" /></td>
+                  <td><input :checked="col.fk" type="checkbox" :aria-label="t('diagram.foreignKey')" @change="setColumn(i, { fk: ($event.target as HTMLInputElement).checked })" /></td>
+                  <td><button type="button" class="dg-remove" :aria-label="t('diagram.removeColumn')" @click="removeColumn(i)">&times;</button></td>
                 </tr>
               </tbody>
             </table>
             <datalist id="dg-types">
-              <option v-for="t in ['int', 'bigint', 'text', 'varchar(255)', 'boolean', 'date', 'timestamp', 'decimal', 'uuid', 'json']" :key="t" :value="t" />
+              <option v-for="type in ['int', 'bigint', 'text', 'varchar(255)', 'boolean', 'date', 'timestamp', 'decimal', 'uuid', 'json']" :key="type" :value="type" />
             </datalist>
-            <button type="button" class="dg-add-row" @click="addColumn">Add column</button>
+            <button type="button" class="dg-add-row" @click="addColumn">{{ t('diagram.addColumn') }}</button>
           </template>
 
           <template v-else>
-            <label for="dg-name">Text</label>
-            <textarea id="dg-name" v-model="nodeLabel" rows="3" placeholder="Name this shape"></textarea>
+            <label for="dg-name">{{ t('diagram.kinds.text') }}</label>
+            <textarea id="dg-name" v-model="nodeLabel" rows="3" :placeholder="t('diagram.namePlaceholder')"></textarea>
           </template>
 
-          <button type="button" class="dg-delete" @click="deleteSelected">Delete {{ shapeLabel(selectedNode.data.kind).toLowerCase() }}</button>
+          <button type="button" class="dg-delete" @click="deleteSelected">{{ t('diagram.deleteShape', { shape: shapeLabel(selectedNode.data.kind).toLowerCase() }) }}</button>
         </template>
 
         <template v-else-if="selectedEdge">
-          <h3>Connector</h3>
-          <label for="dg-edge-kind">Style</label>
+          <h3>{{ t('diagram.connector') }}</h3>
+          <label for="dg-edge-kind">{{ t('diagram.style') }}</label>
           <select id="dg-edge-kind" v-model="edgeKind">
             <optgroup v-for="(kinds, group) in edgeGroups" :key="group" :label="group">
               <option v-for="k in kinds" :key="k.id" :value="k.id">{{ k.name }}</option>
             </optgroup>
           </select>
-          <label for="dg-edge-label">Label</label>
-          <input id="dg-edge-label" v-model="edgeLabel" type="text" placeholder="e.g. Yes" />
+          <label for="dg-edge-label">{{ t('diagram.label') }}</label>
+          <input id="dg-edge-label" v-model="edgeLabel" type="text" :placeholder="t('diagram.labelPlaceholder')" />
           <div class="dg-ends">
             <div>
-              <label for="dg-edge-start">Start label</label>
-              <input id="dg-edge-start" v-model="sourceLabel" type="text" placeholder="e.g. 1" />
+              <label for="dg-edge-start">{{ t('diagram.startLabel') }}</label>
+              <input id="dg-edge-start" v-model="sourceLabel" type="text" :placeholder="t('diagram.startPlaceholder')" />
             </div>
             <div>
-              <label for="dg-edge-end">End label</label>
-              <input id="dg-edge-end" v-model="targetLabel" type="text" placeholder="e.g. *" />
+              <label for="dg-edge-end">{{ t('diagram.endLabel') }}</label>
+              <input id="dg-edge-end" v-model="targetLabel" type="text" :placeholder="t('diagram.endPlaceholder')" />
             </div>
           </div>
-          <button type="button" class="dg-add-row" @click="reverseEdge">Reverse direction</button>
-          <button type="button" class="dg-delete" @click="deleteSelected">Delete connector</button>
+          <button type="button" class="dg-add-row" @click="reverseEdge">{{ t('diagram.reverse') }}</button>
+          <button type="button" class="dg-delete" @click="deleteSelected">{{ t('diagram.deleteConnector') }}</button>
         </template>
 
         <div v-else class="dg-panel-help">
-          <h3>Getting around</h3>
+          <h3>{{ t('diagram.helpTitle') }}</h3>
           <ul>
-            <li>Pick a shape above to add it. In a flowchart, it follows the selected shape, already connected.</li>
-            <li>Drag from a dot on a shape's edge to another shape to connect them.</li>
-            <li>Select a shape or connector to edit it here.</li>
-            <li>Double-click to rename. Delete removes what's selected. Scroll to zoom, drag the background to pan.</li>
+            <li>{{ t('diagram.help.add') }}</li>
+            <li>{{ t('diagram.help.connect') }}</li>
+            <li>{{ t('diagram.help.select') }}</li>
+            <li>{{ t('diagram.help.keys') }}</li>
           </ul>
         </div>
       </aside>
     </div>
 
     <div class="dg-foot">
-      <button type="button" class="link-btn" @click="emit('close')">Cancel</button>
+      <button type="button" class="link-btn" @click="emit('close')">{{ t('common.cancel') }}</button>
       <button type="button" class="btn btn-primary" :disabled="!nodes.length" @click="submit">
-        {{ editing ? 'Update diagram' : 'Insert diagram' }}
+        {{ editing ? t('diagram.update') : t('diagram.insert') }}
       </button>
     </div>
   </dialog>

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useToast } from '@/composables/useToast'
 import * as usersApi from '@/api/users'
 import { isApiSuccess, apiErrorMessage, requestErrorMessage, type ApiError } from '@/types/api'
@@ -7,6 +8,7 @@ import { isApiSuccess, apiErrorMessage, requestErrorMessage, type ApiError } fro
 const emit = defineEmits<{ success: []; 'switch-to-login': [] }>()
 
 const toast = useToast()
+const { t } = useI18n()
 
 const username = ref('')
 const email = ref('')
@@ -19,22 +21,22 @@ const submitting = ref(false)
 
 function validate(): string | null {
   if (!username.value || !email.value || !password.value || !confirmPassword.value) {
-    return 'All fields are required!'
+    return t('auth.validation.required')
   }
   if (password.value !== confirmPassword.value) {
-    return 'Passwords do not match!'
+    return t('auth.validation.mismatch')
   }
   if (password.value.length < 8) {
-    return 'Password must be at least 8 characters long!'
+    return t('auth.validation.tooShort')
   }
   if (!/\d/.test(password.value)) {
-    return 'Password must contain at least one number!'
+    return t('auth.validation.needsNumber')
   }
   if (!/[!@#$%^&*(),.?":{}|<>]/.test(password.value)) {
-    return 'Password must contain at least one special character!'
+    return t('auth.validation.needsSpecial')
   }
   if (!terms.value) {
-    return 'You must agree to the Terms of Service!'
+    return t('auth.validation.needsTerms')
   }
   return null
 }
@@ -53,15 +55,15 @@ async function handleSubmit() {
     const response = await usersApi.signup(username.value.trim(), email.value.trim(), password.value)
     const body = response.data
     if (isApiSuccess(body)) {
-      success.value = 'Account created successfully! You can now log in.'
-      toast.success('Account created — please log in')
+      success.value = t('auth.accountCreated')
+      toast.success(t('auth.accountCreatedToast'))
       emit('success')
       setTimeout(() => emit('switch-to-login'), 1200)
     } else {
-      error.value = apiErrorMessage(body as ApiError, 'Signup failed. Please check your information.')
+      error.value = apiErrorMessage(body as ApiError, t('auth.signupFailed'))
     }
   } catch (err) {
-    error.value = requestErrorMessage(err, 'An error occurred while trying to create your account. Please try again later.')
+    error.value = requestErrorMessage(err, t('auth.signupError'))
   } finally {
     submitting.value = false
   }
@@ -70,12 +72,12 @@ async function handleSubmit() {
 
 <template>
   <form class="signup-form" data-testid="signup-form" @submit.prevent="handleSubmit">
-    <h2>Create an Account</h2>
+    <h2>{{ t('auth.createAccount') }}</h2>
     <p v-if="error" class="alert alert-danger" role="alert" data-testid="signup-error">{{ error }}</p>
     <p v-if="success" class="alert alert-success" role="status" data-testid="signup-success">{{ success }}</p>
 
     <div class="form-field">
-      <label for="signup-username">Username</label>
+      <label for="signup-username">{{ t('common.username') }}</label>
       <input
         id="signup-username"
         v-model="username"
@@ -86,11 +88,11 @@ async function handleSubmit() {
       />
     </div>
     <div class="form-field">
-      <label for="signup-email">Email</label>
+      <label for="signup-email">{{ t('common.email') }}</label>
       <input id="signup-email" v-model="email" type="email" required autocomplete="email" data-testid="signup-email" />
     </div>
     <div class="form-field">
-      <label for="signup-password">Password</label>
+      <label for="signup-password">{{ t('common.password') }}</label>
       <input
         id="signup-password"
         v-model="password"
@@ -100,10 +102,10 @@ async function handleSubmit() {
         autocomplete="new-password"
         data-testid="signup-password"
       />
-      <small class="text-muted">Min 8 chars with a number and a special character</small>
+      <small class="text-muted">{{ t('auth.passwordHint') }}</small>
     </div>
     <div class="form-field">
-      <label for="signup-confirm">Confirm Password</label>
+      <label for="signup-confirm">{{ t('auth.confirmPassword') }}</label>
       <input
         id="signup-confirm"
         v-model="confirmPassword"
@@ -115,16 +117,18 @@ async function handleSubmit() {
     </div>
     <label class="terms-check">
       <input v-model="terms" type="checkbox" required data-testid="signup-terms" />
-      <span>I agree to the <a href="/terms" target="_blank">Terms of Service</a></span>
+      <i18n-t keypath="auth.agreeTo" tag="span">
+        <template #terms><a href="/terms" target="_blank">{{ t('auth.terms') }}</a></template>
+      </i18n-t>
     </label>
 
     <button type="submit" class="btn btn-primary full-width" :disabled="submitting" data-testid="signup-submit">
-      {{ submitting ? 'Creating account…' : 'Sign Up' }}
+      {{ submitting ? t('auth.creatingAccount') : t('auth.signUp') }}
     </button>
 
     <p class="switch-link">
-      Already have an account?
-      <a href="#" @click.prevent="emit('switch-to-login')">Login</a>
+      {{ t('auth.haveAccount') }}
+      <a href="#" @click.prevent="emit('switch-to-login')">{{ t('auth.login') }}</a>
     </p>
   </form>
 </template>

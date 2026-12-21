@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import * as reviewsWriteApi from '@/api/reviews'
 import type { Review } from '@/types/review'
 import { isApiSuccess, apiErrorMessage, requestErrorMessage, type ApiError } from '@/types/api'
@@ -10,6 +11,7 @@ const props = defineProps<{ bookId: string; existing?: Review }>()
 const emit = defineEmits<{ submitted: [] }>()
 
 const toast = useToast()
+const { t } = useI18n()
 
 const rating = ref(props.existing?.rating ?? 0)
 const hoverRating = ref(0)
@@ -20,11 +22,11 @@ const error = ref('')
 async function submit() {
   error.value = ''
   if (rating.value < 1) {
-    error.value = 'Please select a rating'
+    error.value = t('reviews.form.selectRating')
     return
   }
   if (!comment.value.trim()) {
-    error.value = 'Please enter a comment'
+    error.value = t('reviews.form.enterComment')
     return
   }
 
@@ -33,13 +35,13 @@ async function submit() {
     const response = await reviewsWriteApi.addReview(props.bookId, rating.value, comment.value.trim())
     const body = response.data
     if (isApiSuccess(body)) {
-      toast.success(props.existing ? 'Your review has been updated' : 'Your review has been submitted')
+      toast.success(props.existing ? t('reviews.form.updated') : t('reviews.form.submitted'))
       emit('submitted')
     } else {
-      error.value = apiErrorMessage(body as ApiError, 'Error submitting review')
+      error.value = apiErrorMessage(body as ApiError, t('reviews.form.submitError'))
     }
   } catch (err) {
-    error.value = requestErrorMessage(err, 'Error submitting review. Please try again.')
+    error.value = requestErrorMessage(err, t('reviews.form.submitErrorRetry'))
   } finally {
     submitting.value = false
   }
@@ -48,10 +50,10 @@ async function submit() {
 
 <template>
   <form class="review-form card" @submit.prevent="submit">
-    <h4>{{ existing ? 'Edit Your Review' : 'Add Your Review' }}</h4>
+    <h4>{{ existing ? t('reviews.form.editTitle') : t('reviews.form.addTitle') }}</h4>
     <p v-if="error" class="alert alert-danger" role="alert">{{ error }}</p>
 
-    <div class="star-picker" role="radiogroup" aria-label="Rating">
+    <div class="star-picker" role="radiogroup" :aria-label="t('reviews.form.rating')">
       <button
         v-for="i in 5"
         :key="i"
@@ -59,7 +61,7 @@ async function submit() {
         class="star-btn"
         :class="{ filled: i <= (hoverRating || rating) }"
         :aria-checked="i === rating"
-        :aria-label="`${i} star${i > 1 ? 's' : ''}`"
+        :aria-label="t('reviews.form.stars', i)"
         role="radio"
         @click="rating = i"
         @mouseenter="hoverRating = i"
@@ -70,12 +72,12 @@ async function submit() {
     </div>
 
     <div class="form-field">
-      <label for="review-comment">Comment</label>
+      <label for="review-comment">{{ t('reviews.form.comment') }}</label>
       <textarea id="review-comment" v-model="comment" rows="3" required></textarea>
     </div>
 
     <button type="submit" class="btn btn-primary" :disabled="submitting">
-      {{ submitting ? 'Saving…' : existing ? 'Update Review' : 'Submit Review' }}
+      {{ submitting ? t('reviews.form.saving') : existing ? t('reviews.form.update') : t('reviews.form.submit') }}
     </button>
   </form>
 </template>
