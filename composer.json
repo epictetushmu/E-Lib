@@ -9,7 +9,7 @@
         "mongodb/mongodb": "^2.0",
         "guzzlehttp/guzzle": "^7.9",
         "firebase/php-jwt": "^6.11",
-        "phpmailer/phpmailer": "^6.10"
+        "phpmailer/phpmailer": "^7.5"
     },
     "autoload": {
         "psr-4": {
@@ -32,7 +32,7 @@
     },
     "require-dev": {
         "squizlabs/php_codesniffer": "^4.0",
-        "phpstan/phpstan": "^1.11",
+        "phpstan/phpstan": "^2.4",
         "phpunit/phpunit": "^10"
     },
     "scripts": {

@@ -272,7 +272,7 @@ class ContentSearchService
     {
         $pages = [];
         foreach ($lists as $hits) {
-            foreach (array_values($hits) as $rank => $hit) {
+            foreach ($hits as $rank => $hit) {
                 $key = $hit['book_id'] . ':' . $hit['page'];
                 $pages[$key] ??= $hit + ['score' => 0.0];
                 $pages[$key]['score'] += 1 / (self::RRF_K + $rank + 1);
