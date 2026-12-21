@@ -212,7 +212,7 @@ The project is organized into several directories and files:
 
 ## Tech Stack
 
-- **Backend**: PHP 8.2, Custom MVC framework
+- **Backend**: PHP 8.4, Custom MVC framework
 - **Database**: MongoDB (sole datastore, no fallback)
 - **Frontend**: HTML5, CSS3, JavaScript, Bootstrap 5
 - **Authentication**: JWT tokens, Session-based auth, CAS integration
@@ -356,7 +356,7 @@ It isn't in CI: it needs Atlas Search, indexed books and the embedder (CI's plai
 
 
 1. **Requirements**:
-   - PHP 8.2+
+   - PHP 8.4+
    - MongoDB 4.0+
    - Apache/Nginx
    - Composer

@@ -5,6 +5,7 @@ namespace Tests\Unit\Models;
 use App\Database\DatabaseInterface;
 use App\Models\Annotations;
 use Tests\Support\ModelTestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 class AnnotationsTest extends ModelTestCase
 {
@@ -54,9 +55,7 @@ class AnnotationsTest extends ModelTestCase
         $this->assertArrayHasKey('color', $this->makeAnnotations()->validate($this->highlight(['color' => 'red; drop'])));
     }
 
-    /**
-     * @dataProvider badRectsProvider
-     */
+    #[DataProvider('badRectsProvider')]
     public function testRejectsMalformedRects(mixed $rects): void
     {
         $this->assertArrayHasKey('rects', $this->makeAnnotations()->validate($this->highlight(['rects' => $rects])));

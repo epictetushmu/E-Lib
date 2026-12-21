@@ -131,7 +131,7 @@ class CasServiceTest extends ServiceTestCase
         $service = $this->serviceWithMockedClient($client);
 
         $usersModel = $this->createMock(Users::class);
-        $usersModel->method('getUserByEmail')
+        $usersModel->expects($this->atLeastOnce())->method('getUserByEmail')
             ->with('nikitas@hmu.gr')
             ->willReturn(['_id' => 'abc123', 'email' => 'nikitas@hmu.gr', 'isAdmin' => false]);
         $this->withMockedUserService($service, $usersModel);

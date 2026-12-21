@@ -11,6 +11,7 @@ use MongoDB\BSON\UTCDateTime;
 use MongoDB\Model\BSONArray;
 use MongoDB\Model\BSONDocument;
 use Tests\Support\ServiceTestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 class BookServiceTest extends ServiceTestCase
 {
@@ -25,9 +26,7 @@ class BookServiceTest extends ServiceTestCase
         return $service;
     }
 
-    /**
-     * @dataProvider truthyFeaturedValuesProvider
-     */
+    #[DataProvider('truthyFeaturedValuesProvider')]
     public function testUpdateBookNormalizesTruthyFeaturedValues(mixed $featuredInput): void
     {
         $books = $this->createMock(Books::class);
@@ -59,9 +58,7 @@ class BookServiceTest extends ServiceTestCase
         ];
     }
 
-    /**
-     * @dataProvider falsyFeaturedValuesProvider
-     */
+    #[DataProvider('falsyFeaturedValuesProvider')]
     public function testUpdateBookNormalizesFalsyFeaturedValues(mixed $featuredInput): void
     {
         $books = $this->createMock(Books::class);
@@ -348,9 +345,7 @@ class BookServiceTest extends ServiceTestCase
         $this->service($books)->catalog(['author' => $authors, 'year_from' => '19x0', 'year_to' => '1999', 'sort' => 'views', 'page' => '99999'], false);
     }
 
-    /**
-     * @dataProvider loanStateProvider
-     */
+    #[DataProvider('loanStateProvider')]
     public function testLoanState(array $loan, string $expected): void
     {
         $this->assertSame($expected, BookService::loanState($loan, 1_000_000));
@@ -550,7 +545,7 @@ class BookServiceTest extends ServiceTestCase
     {
         $books = $this->createMock(Books::class);
         $books->method('getBookDetails')->willReturn(['reviews' => []]); // the rating recount reads it
-        $books->method('removeReview')->with('b1', 'alice')->willReturn(true);
+        $books->expects($this->atLeastOnce())->method('removeReview')->with('b1', 'alice')->willReturn(true);
         $books->expects($this->once())->method('updateBookRating')->with('b1', 0.0, 0);
         $replies = $this->createMock(ReviewReplies::class);
         $replies->expects($this->once())->method('deleteForReview')->with('b1', 'alice');

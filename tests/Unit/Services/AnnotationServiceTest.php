@@ -44,7 +44,7 @@ class AnnotationServiceTest extends ServiceTestCase
     public function testUpdateOfSomeoneElsesAnnotationReturnsNullAndWritesNothing(): void
     {
         $annotations = $this->createMock(Annotations::class);
-        $annotations->method('findOwned')->with(self::ID, self::USER)->willReturn(null);
+        $annotations->expects($this->atLeastOnce())->method('findOwned')->with(self::ID, self::USER)->willReturn(null);
         $annotations->expects($this->never())->method('updateOwned');
 
         $this->assertNull($this->service($annotations)->update(self::USER, self::ID, ['note' => 'mine now']));
