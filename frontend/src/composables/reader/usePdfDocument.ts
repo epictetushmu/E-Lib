@@ -5,6 +5,7 @@ import axios from 'axios'
 import * as booksApi from '@/api/books'
 import { requestErrorMessage } from '@/types/api'
 import { scrollWithin } from '@/utils/dom'
+import { t } from '@/i18n'
 
 export interface UsePdfDocumentOptions {
   scale: Ref<number>
@@ -193,8 +194,8 @@ export function usePdfDocument(bookId: string, options: UsePdfDocumentOptions) {
       const status = axios.isAxiosError(err) ? err.response?.status : undefined
       error.value =
         status === 401 || status === 403
-          ? 'This book is lent out: borrow it from its page to read it.'
-          : requestErrorMessage(err, 'Error loading PDF')
+          ? t('reader.errors.lentOut')
+          : requestErrorMessage(err, t('reader.errors.loadPdf'))
     } finally {
       loading.value = false
     }

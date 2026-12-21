@@ -5,6 +5,7 @@ import { isApiSuccess, apiErrorMessage, type ApiResponse } from '@/types/api'
 import type { Annotation, FriendAnnotation, HighlightColor, NewAnnotation } from '@/types/annotation'
 import { useAuthStore } from '@/stores/auth'
 import { placeOverPdfRect } from './pdfGeometry'
+import { t } from '@/i18n'
 
 /** Page order, then top-to-bottom (PDF y grows upwards); page notes lead their page. */
 function byPosition<T extends Annotation>(a: T, b: T): number {
@@ -14,7 +15,7 @@ function byPosition<T extends Annotation>(a: T, b: T): number {
 
 function unwrap<T>(body: ApiResponse<T>): T {
   if (isApiSuccess(body)) return body.data
-  throw new Error(apiErrorMessage(body, 'Could not save your change'))
+  throw new Error(apiErrorMessage(body, t('reader.errors.saveChange')))
 }
 
 function hits(a: Annotation, pageNumber: number, [x, y]: number[]): boolean {

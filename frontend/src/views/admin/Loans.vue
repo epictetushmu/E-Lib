@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import * as adminApi from '@/api/admin'
 import type { LoanRecord } from '@/types/book'
 import LoanStatus from '@/components/LoanStatus.vue'
@@ -8,6 +9,7 @@ import { isApiSuccess, apiErrorMessage, requestErrorMessage, type ApiError } fro
 import { useToast } from '@/composables/useToast'
 
 const toast = useToast()
+const { t } = useI18n()
 const loans = ref<LoanRecord[]>([])
 const loading = ref(true)
 const loadError = ref('')
@@ -15,11 +17,11 @@ const busy = ref<string | null>(null)
 
 /** Filters group the statuses a librarian acts on; "Current" is everything still holding a copy. */
 const FILTERS = {
-  all: { label: 'All', match: () => true },
-  current: { label: 'Current', match: (l: LoanRecord) => ['active', 'reserved', 'out', 'overdue'].includes(l.status) },
-  reserved: { label: 'Awaiting pickup', match: (l: LoanRecord) => l.status === 'reserved' },
-  overdue: { label: 'Overdue', match: (l: LoanRecord) => l.status === 'overdue' },
-  past: { label: 'Past', match: (l: LoanRecord) => ['returned', 'expired', 'cancelled', 'not_collected'].includes(l.status) },
+  all: { label: 'admin.shared.all', match: () => true },
+  current: { label: 'admin.loans.filters.current', match: (l: LoanRecord) => ['active', 'reserved', 'out', 'overdue'].includes(l.status) },
+  reserved: { label: 'admin.loans.filters.reserved', match: (l: LoanRecord) => l.status === 'reserved' },
+  overdue: { label: 'loanStatus.overdue', match: (l: LoanRecord) => l.status === 'overdue' },
+  past: { label: 'admin.loans.filters.past', match: (l: LoanRecord) => ['returned', 'expired', 'cancelled', 'not_collected'].includes(l.status) },
 } as const
 type Filter = keyof typeof FILTERS
 const filter = ref<Filter>('current')
@@ -28,7 +30,7 @@ const query = ref('')
 const filters = computed(() =>
   (Object.keys(FILTERS) as Filter[]).map((key) => ({
     key,
-    label: FILTERS[key].label,
+    label: t(FILTERS[key].label),
     count: loans.value.filter(FILTERS[key].match).length,
   })),
 )
@@ -50,9 +52,9 @@ async function load() {
   try {
     const { data: body } = await adminApi.getLoans()
     if (isApiSuccess(body)) loans.value = body.data
-    else loadError.value = 'Failed to load loans.'
+    else loadError.value = t('admin.loans.loadFailed')
   } catch (err) {
-    loadError.value = requestErrorMessage(err, 'Failed to load loans.')
+    loadError.value = requestErrorMessage(err, t('admin.loans.loadFailed'))
   } finally {
     loading.value = false
   }
@@ -69,14 +71,18 @@ async function act(l: LoanRecord, action: 'pickup' | 'checkin' | 'renew') {
           ? await adminApi.renewLoan(l.book_id, l.user_id)
           : await adminApi.checkIn(l.book_id, l.user_id)
     if (isApiSuccess(body as ApiError)) {
-      const done = { pickup: 'Checked out', renew: 'Renewed', checkin: l.status === 'reserved' ? 'Reservation cancelled' : 'Checked in' }
-      toast.success(done[action])
+      const done = {
+        pickup: 'admin.loans.done.pickup',
+        renew: 'admin.loans.done.renew',
+        checkin: l.status === 'reserved' ? 'admin.loans.done.cancelled' : 'admin.loans.done.checkin',
+      }
+      toast.success(t(done[action]))
       await load()
     } else {
-      toast.error(apiErrorMessage(body as ApiError, 'That did not work'))
+      toast.error(apiErrorMessage(body as ApiError, t('admin.shared.actionFailed')))
     }
   } catch (err) {
-    toast.error(requestErrorMessage(err, 'That did not work'))
+    toast.error(requestErrorMessage(err, t('admin.shared.actionFailed')))
   } finally {
     busy.value = null
   }
@@ -88,25 +94,25 @@ onMounted(load)
 <template>
   <div class="container admin-page" data-testid="loans-page">
     <header class="admin-header">
-      <h1>Loans</h1>
+      <h1>{{ t('admin.shared.loans') }}</h1>
       <div class="header-actions">
-        <RouterLink to="/admin" class="link-btn">Back to books</RouterLink>
+        <RouterLink to="/admin" class="link-btn">{{ t('common.backToBooks') }}</RouterLink>
       </div>
     </header>
 
-    <div v-if="loading" class="spinner" role="status" aria-label="Loading loans"></div>
+    <div v-if="loading" class="spinner" role="status" :aria-label="t('admin.loans.loading')"></div>
     <div v-else-if="loadError" class="state-message"><p>{{ loadError }}</p></div>
     <div v-else-if="!loans.length" class="state-message">
-      <p>No loans yet. Lend a PDF with "Copies to lend", or add a physical book; walk-ins are checked out from the book's page.</p>
+      <p>{{ t('admin.loans.empty') }}</p>
     </div>
 
     <template v-else>
       <p class="text-muted">
-        {{ loans.length }} loans by {{ borrowers }} {{ borrowers === 1 ? 'reader' : 'readers' }} (newest 1000).
-        Walk-ins are checked out from the book's page.
+        {{ t('admin.loans.summary', { total: loans.length }, borrowers) }}
+        {{ t('admin.loans.walkInHint') }}
       </p>
       <div class="toolbar">
-        <div class="filters" role="group" aria-label="Show loans">
+        <div class="filters" role="group" :aria-label="t('admin.loans.showLoans')">
           <button
             v-for="f in filters"
             :key="f.key"
@@ -119,8 +125,8 @@ onMounted(load)
           </button>
         </div>
         <label class="search">
-          <span class="visually-hidden">Find by book or reader</span>
-          <input v-model="query" type="search" placeholder="Find by book or reader" />
+          <span class="visually-hidden">{{ t('admin.loans.find') }}</span>
+          <input v-model="query" type="search" :placeholder="t('admin.loans.find')" />
         </label>
       </div>
 
@@ -128,13 +134,13 @@ onMounted(load)
         <table class="admin-table" data-testid="loans-table">
           <thead>
             <tr>
-              <th class="col-book">Book</th>
-              <th>Reader</th>
-              <th>Reserved</th>
-              <th>Borrowed</th>
-              <th>Due</th>
-              <th>Returned</th>
-              <th>Status</th>
+              <th class="col-book">{{ t('admin.shared.book') }}</th>
+              <th>{{ t('admin.loans.reader') }}</th>
+              <th>{{ t('admin.loans.reserved') }}</th>
+              <th>{{ t('admin.loans.borrowed') }}</th>
+              <th>{{ t('admin.loans.due') }}</th>
+              <th>{{ t('admin.loans.returned') }}</th>
+              <th>{{ t('common.status') }}</th>
               <th></th>
             </tr>
           </thead>
@@ -142,28 +148,28 @@ onMounted(load)
             <tr v-for="l in shown" :key="l.id" data-testid="loan-row">
               <td>
                 <RouterLink v-if="l.book_title" :to="`/books/${l.book_id}`">{{ l.book_title }}</RouterLink>
-                <span v-else class="text-muted">Deleted book</span>
+                <span v-else class="text-muted">{{ t('common.deletedBook') }}</span>
                 <div class="text-muted sub">
-                  {{ l.kind === 'physical' ? 'Physical' : 'PDF' }}<span v-if="l.shelf_location" class="callno">
+                  {{ l.kind === 'physical' ? t('admin.loans.physical') : 'PDF' }}<span v-if="l.shelf_location" class="callno">
                     {{ l.shelf_location }}</span
                   >
                 </div>
               </td>
               <td class="reader-cell">
-                {{ l.username ?? 'Deleted user' }}
+                {{ l.username ?? t('admin.loans.deletedUser') }}
                 <div v-if="l.email" class="text-muted sub">{{ l.email }}</div>
               </td>
-              <td data-label="Reserved" :class="{ empty: !l.reserved_at }">
+              <td :data-label="t('admin.loans.reserved')" :class="{ empty: !l.reserved_at }">
                 {{ date(l.reserved_at) }}
-                <div v-if="l.status === 'reserved'" class="text-muted sub">until {{ date(l.pickup_by) }}</div>
+                <div v-if="l.status === 'reserved'" class="text-muted sub">{{ t('admin.loans.until', { date: date(l.pickup_by) }) }}</div>
               </td>
-              <td data-label="Borrowed" :class="{ empty: !l.borrowed_at }">{{ date(l.borrowed_at) }}</td>
-              <td data-label="Due" :class="{ empty: !l.due_at }">
+              <td :data-label="t('admin.loans.borrowed')" :class="{ empty: !l.borrowed_at }">{{ date(l.borrowed_at) }}</td>
+              <td :data-label="t('admin.loans.due')" :class="{ empty: !l.due_at }">
                 {{ date(l.due_at) }}
-                <div v-if="l.renewals" class="text-muted sub">renewed {{ l.renewals }}×</div>
+                <div v-if="l.renewals" class="text-muted sub">{{ t('admin.loans.renewedTimes', { n: l.renewals }) }}</div>
               </td>
               <td
-                :data-label="l.cancelled_at ? 'Cancelled' : 'Returned'"
+                :data-label="l.cancelled_at ? t('admin.loans.cancelled') : t('admin.loans.returned')"
                 :class="{ empty: !(l.returned_at ?? l.cancelled_at) }"
               >
                 {{ date(l.returned_at ?? l.cancelled_at) }}
@@ -173,22 +179,22 @@ onMounted(load)
                 <div class="row-actions">
                 <template v-if="l.status === 'reserved' && l.kind === 'physical'">
                   <button type="button" class="link-btn" :disabled="busy === l.id || !l.email" @click="act(l, 'pickup')">
-                    Picked up
+                    {{ t('admin.loans.pickedUp') }}
                   </button>
                   <button type="button" class="link-btn danger" :disabled="busy === l.id" @click="act(l, 'checkin')">
-                    Cancel
+                    {{ t('common.cancel') }}
                   </button>
                 </template>
                 <template v-else-if="l.status === 'out' || l.status === 'overdue'">
-                  <button type="button" class="link-btn" :disabled="busy === l.id" @click="act(l, 'checkin')">Check in</button>
+                  <button type="button" class="link-btn" :disabled="busy === l.id" @click="act(l, 'checkin')">{{ t('admin.loans.checkIn') }}</button>
                   <button
                     type="button"
                     class="link-btn"
                     :disabled="busy === l.id || l.renewals >= 2"
-                    :title="l.renewals >= 2 ? 'Already renewed twice' : ''"
+                    :title="l.renewals >= 2 ? t('admin.loans.renewedTwice') : ''"
                     @click="act(l, 'renew')"
                   >
-                    Renew
+                    {{ t('admin.loans.renew') }}
                   </button>
                 </template>
                 </div>

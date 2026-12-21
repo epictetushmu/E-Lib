@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted } from 'vue'
 import { useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import { useAuthStore } from '@/stores/auth'
 import { useToast } from '@/composables/useToast'
 import * as usersApi from '@/api/users'
@@ -9,6 +10,7 @@ import { isApiSuccess } from '@/types/api'
 const router = useRouter()
 const auth = useAuthStore()
 const toast = useToast()
+const { t } = useI18n()
 
 onMounted(async () => {
   const hash = window.location.hash.replace(/^#/, '')
@@ -22,7 +24,7 @@ onMounted(async () => {
   sessionStorage.removeItem('cas_login_state')
 
   if (!token) {
-    toast.error('CAS login failed: no token received')
+    toast.error(t('auth.casNoToken'))
     router.replace('/login')
     return
   }
@@ -32,7 +34,7 @@ onMounted(async () => {
   // /auth/callback#token=<that jwt> and get a victim's browser to silently adopt it as its
   // session just by opening the link.
   if (!expectedState || state !== expectedState) {
-    toast.error('CAS login failed: could not verify this login attempt')
+    toast.error(t('auth.casUnverified'))
     router.replace('/login')
     return
   }
@@ -54,15 +56,15 @@ onMounted(async () => {
     // Non-fatal: the navbar falls back to the JWT's email claim.
   }
 
-  toast.success('Logged in via CAS')
+  toast.success(t('auth.casSuccess'))
   router.replace('/')
 })
 </script>
 
 <template>
   <div class="container callback-page">
-    <div class="spinner" role="status" aria-label="Signing you in"></div>
-    <p class="text-muted">Signing you in…</p>
+    <div class="spinner" role="status" :aria-label="t('auth.signingIn')"></div>
+    <p class="text-muted">{{ t('auth.signingInEllipsis') }}</p>
   </div>
 </template>
 

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { defineAsyncComponent, nextTick, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { parseDiagram, type DiagramDoc } from '@/utils/diagram'
 
 // The renderer (Markdown, KaTeX, highlight.js) loads only when a preview is first shown;
@@ -12,6 +13,7 @@ const DiagramDialog = defineAsyncComponent(() => import('@/components/diagram/Di
 const model = defineModel<string>({ required: true })
 const props = defineProps<{ id: string; placeholder?: string; rows?: number; autofocus?: boolean }>()
 const emit = defineEmits<{ submit: [] }>()
+const { t } = useI18n()
 
 const field = ref<HTMLTextAreaElement | null>(null)
 const previewing = ref(false)
@@ -133,13 +135,13 @@ onMounted(() => {
 <template>
   <div class="note-editor">
     <div class="note-editor-bar">
-      <div class="note-editor-insert" role="group" aria-label="Insert">
-        <button type="button" @click="insertCode">Code</button>
-        <button type="button" @click="openEquation">Equation</button>
-        <button type="button" @click="openDiagram">Diagram</button>
+      <div class="note-editor-insert" role="group" :aria-label="t('noteEditor.insert')">
+        <button type="button" @click="insertCode">{{ t('noteEditor.code') }}</button>
+        <button type="button" @click="openEquation">{{ t('noteEditor.equation') }}</button>
+        <button type="button" @click="openDiagram">{{ t('noteEditor.diagram') }}</button>
       </div>
       <button type="button" class="note-editor-toggle" :aria-pressed="previewing" @click="previewing = !previewing">
-        {{ previewing ? 'Edit' : 'Preview' }}
+        {{ previewing ? t('common.edit') : t('noteEditor.preview') }}
       </button>
     </div>
     <textarea
@@ -155,9 +157,9 @@ onMounted(() => {
     ></textarea>
     <div v-if="previewing" class="note-editor-preview">
       <NoteContent v-if="model.trim()" :text="model" />
-      <p v-else class="note-editor-empty">Nothing to preview yet.</p>
+      <p v-else class="note-editor-empty">{{ t('noteEditor.nothingToPreview') }}</p>
     </div>
-    <p class="note-editor-hint">Markdown works here. Ctrl+Enter saves.</p>
+    <p class="note-editor-hint">{{ t('noteEditor.hint') }}</p>
 
     <DiagramDialog
       v-if="diagram"

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import * as friendsApi from '@/api/friends'
 import { isApiSuccess, apiErrorMessage, requestErrorMessage, type ApiError } from '@/types/api'
 import { fromServerTime, shortDate } from '@/utils/date'
@@ -8,70 +9,70 @@ import BookCard from '@/components/BookCard.vue'
 import StarRating from '@/components/StarRating.vue'
 
 // Same names as the switches in Profile → Friends, so readers recognise what they turned on.
-const bookSections = [
-  { key: 'saved', title: 'Saved books', privateName: 'saved books' },
-  { key: 'loans', title: 'Borrowing now', privateName: 'books they’re borrowing' },
-  { key: 'downloads', title: 'Downloaded books', privateName: 'downloads' },
-] as const
+// Titles are friendLibrary.sections.<key>, private names friendLibrary.privateNames.<key>.
+const bookSections = ['saved', 'loans', 'downloads'] as const
 
 const route = useRoute()
+const { t, locale } = useI18n()
 const library = ref<friendsApi.FriendLibrary | null>(null)
 const error = ref('')
 
-const shared = computed(() => bookSections.filter((s) => library.value?.[s.key] != null))
+const shared = computed(() => bookSections.filter((key) => library.value?.[key] != null))
 const privateNames = computed(() => {
   if (!library.value) return []
-  const names: string[] = bookSections.filter((s) => library.value![s.key] === null).map((s) => s.privateName)
+  const names: string[] = bookSections.filter((key) => library.value![key] === null)
   if (library.value.reviews === null) names.push('reviews')
   return names
 })
-const privateList = computed(() => {
-  const n = privateNames.value
-  return n.length < 2 ? (n[0] ?? '') : `${n.slice(0, -1).join(', ')} and ${n[n.length - 1]}`
-})
+// "a, b and c" in the active language (en-GB: no serial comma).
+const privateList = computed(() =>
+  new Intl.ListFormat(locale.value === 'el' ? 'el' : 'en-GB').format(
+    privateNames.value.map((key) => t(`friendLibrary.privateNames.${key}`)),
+  ),
+)
 
 onMounted(async () => {
   try {
     const { data: body } = await friendsApi.getFriendLibrary(String(route.params.id))
     if (isApiSuccess(body)) library.value = body.data
-    else error.value = apiErrorMessage(body as ApiError, 'Could not load this library')
+    else error.value = apiErrorMessage(body as ApiError, t('friendLibrary.loadFailed'))
   } catch (err) {
-    error.value = requestErrorMessage(err, 'Could not load this library')
+    error.value = requestErrorMessage(err, t('friendLibrary.loadFailed'))
   }
 })
 </script>
 
 <template>
   <div class="container profile-page" data-testid="friend-library">
-    <RouterLink to="/profile?tab=friends" class="back-link">Back to friends</RouterLink>
+    <RouterLink to="/profile?tab=friends" class="back-link">{{ t('friendLibrary.backToFriends') }}</RouterLink>
 
     <div v-if="error" class="empty-state">
       <p>{{ error }}</p>
-      <RouterLink to="/profile?tab=friends" class="btn btn-primary">Go to your friends</RouterLink>
+      <RouterLink to="/profile?tab=friends" class="btn btn-primary">{{ t('friendLibrary.goToFriends') }}</RouterLink>
     </div>
-    <div v-else-if="!library" class="spinner" role="status" aria-label="Loading library"></div>
+    <div v-else-if="!library" class="spinner" role="status" :aria-label="t('friendLibrary.loading')"></div>
     <template v-else>
       <header class="card profile-header">
         <div class="avatar-lg">{{ (library.username || '?').charAt(0).toUpperCase() }}</div>
         <div>
           <h1>{{ library.username }}</h1>
           <p v-if="privateNames.length" class="text-muted" data-testid="friend-private">
-            Keeps their {{ privateList }} private.
+            {{ t('friendLibrary.keepsPrivate', { list: privateList }) }}
           </p>
         </div>
       </header>
 
-      <section v-for="section in shared" :key="section.key" class="friend-section">
-        <h2>{{ section.title }} <span class="section-count">{{ library[section.key]!.length }}</span></h2>
-        <p v-if="!library[section.key]!.length" class="text-muted">Nothing here yet.</p>
-        <div v-else class="grid-books" :data-testid="`friend-${section.key}`">
-          <BookCard v-for="book in library[section.key]!" :key="String(book._id)" :book="book" />
+      <section v-for="section in shared" :key="section" class="friend-section">
+        <h2>{{ t(`friendLibrary.sections.${section}`) }} <span class="section-count">{{ library[section]!.length }}</span></h2>
+        <p v-if="!library[section]!.length" class="text-muted">{{ t('common.nothingYet') }}</p>
+        <div v-else class="grid-books" :data-testid="`friend-${section}`">
+          <BookCard v-for="book in library[section]!" :key="String(book._id)" :book="book" />
         </div>
       </section>
 
       <section v-if="library.reviews" class="friend-section">
-        <h2>Reviews <span class="section-count">{{ library.reviews.length }}</span></h2>
-        <p v-if="!library.reviews.length" class="text-muted">Nothing here yet.</p>
+        <h2>{{ t('friendLibrary.sections.reviews') }} <span class="section-count">{{ library.reviews.length }}</span></h2>
+        <p v-if="!library.reviews.length" class="text-muted">{{ t('common.nothingYet') }}</p>
         <ul v-else class="friend-reviews" data-testid="friend-reviews">
           <li v-for="r in library.reviews" :key="r.book_id" class="card friend-review">
             <RouterLink :to="`/books/${r.book_id}`" class="review-cover" tabindex="-1" aria-hidden="true">
@@ -81,7 +82,7 @@ onMounted(async () => {
               <RouterLink :to="`/books/${r.book_id}`" class="loan-title">{{ r.title }}</RouterLink>
               <span class="review-meta">
                 <StarRating :rating="r.rating" />
-                <span class="text-muted">{{ r.author }}, reviewed {{ shortDate(fromServerTime(r.created_at)) }}</span>
+                <span class="text-muted">{{ t('friendLibrary.reviewedOn', { author: r.author, date: shortDate(fromServerTime(r.created_at)) }) }}</span>
               </span>
               <p v-if="r.comment" class="review-comment">{{ r.comment }}</p>
             </div>
@@ -90,7 +91,7 @@ onMounted(async () => {
       </section>
 
       <p v-if="!shared.length && !library.reviews" class="empty-state text-muted">
-        {{ library.username }} isn’t sharing anything with friends yet.
+        {{ t('friendLibrary.sharingNothing', { name: library.username }) }}
       </p>
     </template>
   </div>

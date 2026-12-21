@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { MathfieldElement } from 'mathlive'
 import katex from 'katex'
 import 'katex/dist/katex.min.css'
@@ -10,6 +11,7 @@ import 'katex/dist/katex.min.css'
  */
 const props = defineProps<{ latex?: string; display?: boolean; editing?: boolean }>()
 const emit = defineEmits<{ insert: [latex: string, display: boolean]; close: [] }>()
+const { t } = useI18n()
 
 // MathLive draws with the KaTeX fonts already loaded above; no sounds.
 MathfieldElement.fontsDirectory = null
@@ -22,50 +24,50 @@ const empty = ref(!props.latex)
 let field: MathfieldElement | null = null
 
 /** `#@` takes the current selection, `#?` is a box to fill in, `#0` places the cursor. */
-const palette = [
+const palette = computed(() => [
   {
-    label: 'Structures',
+    label: t('equation.groups.structures'),
     items: [
-      { tex: '\\frac{a}{b}', insert: '\\frac{#@}{#?}', name: 'Fraction' },
-      { tex: '\\sqrt{x}', insert: '\\sqrt{#0}', name: 'Square root' },
-      { tex: '\\sqrt[n]{x}', insert: '\\sqrt[#?]{#0}', name: 'Nth root' },
-      { tex: 'x^{n}', insert: '#@^{#?}', name: 'Power' },
-      { tex: 'x_{i}', insert: '#@_{#?}', name: 'Subscript' },
-      { tex: '\\left(x\\right)', insert: '\\left(#0\\right)', name: 'Brackets' },
-      { tex: '\\sum_{i}^{n}', insert: '\\sum_{#?}^{#?}', name: 'Sum' },
-      { tex: '\\int_{a}^{b}', insert: '\\int_{#?}^{#?}', name: 'Integral' },
-      { tex: '\\lim_{x\\to a}', insert: '\\lim_{#?\\to#?}', name: 'Limit' },
-      { tex: '\\binom{n}{k}', insert: '\\binom{#?}{#?}', name: 'Binomial' },
-      { tex: '\\begin{pmatrix}a&b\\\\c&d\\end{pmatrix}', insert: '\\begin{pmatrix}#?&#?\\\\#?&#?\\end{pmatrix}', name: 'Matrix' },
-      { tex: '\\vec{v}', insert: '\\vec{#0}', name: 'Vector' },
+      { tex: '\\frac{a}{b}', insert: '\\frac{#@}{#?}', name: t('equation.symbols.fraction') },
+      { tex: '\\sqrt{x}', insert: '\\sqrt{#0}', name: t('equation.symbols.sqrt') },
+      { tex: '\\sqrt[n]{x}', insert: '\\sqrt[#?]{#0}', name: t('equation.symbols.nthRoot') },
+      { tex: 'x^{n}', insert: '#@^{#?}', name: t('equation.symbols.power') },
+      { tex: 'x_{i}', insert: '#@_{#?}', name: t('equation.symbols.subscript') },
+      { tex: '\\left(x\\right)', insert: '\\left(#0\\right)', name: t('equation.symbols.brackets') },
+      { tex: '\\sum_{i}^{n}', insert: '\\sum_{#?}^{#?}', name: t('equation.symbols.sum') },
+      { tex: '\\int_{a}^{b}', insert: '\\int_{#?}^{#?}', name: t('equation.symbols.integral') },
+      { tex: '\\lim_{x\\to a}', insert: '\\lim_{#?\\to#?}', name: t('equation.symbols.limit') },
+      { tex: '\\binom{n}{k}', insert: '\\binom{#?}{#?}', name: t('equation.symbols.binomial') },
+      { tex: '\\begin{pmatrix}a&b\\\\c&d\\end{pmatrix}', insert: '\\begin{pmatrix}#?&#?\\\\#?&#?\\end{pmatrix}', name: t('equation.symbols.matrix') },
+      { tex: '\\vec{v}', insert: '\\vec{#0}', name: t('equation.symbols.vector') },
     ],
   },
   {
-    label: 'Relations and operators',
+    label: t('equation.groups.relations'),
     items: [
-      { tex: '\\le', insert: '\\le', name: 'Less or equal' },
-      { tex: '\\ge', insert: '\\ge', name: 'Greater or equal' },
-      { tex: '\\ne', insert: '\\ne', name: 'Not equal' },
-      { tex: '\\approx', insert: '\\approx', name: 'Approximately' },
-      { tex: '\\pm', insert: '\\pm', name: 'Plus or minus' },
-      { tex: '\\times', insert: '\\times', name: 'Times' },
-      { tex: '\\cdot', insert: '\\cdot', name: 'Dot' },
-      { tex: '\\infty', insert: '\\infty', name: 'Infinity' },
-      { tex: '\\to', insert: '\\to', name: 'Arrow' },
-      { tex: '\\Rightarrow', insert: '\\Rightarrow', name: 'Implies' },
-      { tex: '\\in', insert: '\\in', name: 'Element of' },
-      { tex: '\\forall', insert: '\\forall', name: 'For all' },
-      { tex: '\\exists', insert: '\\exists', name: 'Exists' },
-      { tex: '\\partial', insert: '\\partial', name: 'Partial' },
+      { tex: '\\le', insert: '\\le', name: t('equation.symbols.le') },
+      { tex: '\\ge', insert: '\\ge', name: t('equation.symbols.ge') },
+      { tex: '\\ne', insert: '\\ne', name: t('equation.symbols.ne') },
+      { tex: '\\approx', insert: '\\approx', name: t('equation.symbols.approx') },
+      { tex: '\\pm', insert: '\\pm', name: t('equation.symbols.pm') },
+      { tex: '\\times', insert: '\\times', name: t('equation.symbols.times') },
+      { tex: '\\cdot', insert: '\\cdot', name: t('equation.symbols.dot') },
+      { tex: '\\infty', insert: '\\infty', name: t('equation.symbols.infinity') },
+      { tex: '\\to', insert: '\\to', name: t('equation.symbols.arrow') },
+      { tex: '\\Rightarrow', insert: '\\Rightarrow', name: t('equation.symbols.implies') },
+      { tex: '\\in', insert: '\\in', name: t('equation.symbols.in') },
+      { tex: '\\forall', insert: '\\forall', name: t('equation.symbols.forall') },
+      { tex: '\\exists', insert: '\\exists', name: t('equation.symbols.exists') },
+      { tex: '\\partial', insert: '\\partial', name: t('equation.symbols.partial') },
     ],
   },
   {
-    label: 'Greek',
+    label: t('equation.groups.greek'),
     items: ['alpha', 'beta', 'gamma', 'delta', 'epsilon', 'theta', 'lambda', 'mu', 'pi', 'sigma', 'phi', 'omega', 'Delta', 'Sigma', 'Omega'].map(
       (g) => ({ tex: `\\${g}`, insert: `\\${g}`, name: g }),
     ),
   },
-]
+])
 
 function glyph(tex: string): string {
   return katex.renderToString(tex, { throwOnError: false })
@@ -134,25 +136,27 @@ onBeforeUnmount(() => {
     @keydown.esc.stop="emit('close')"
   >
     <div class="equation-head dialog-head">
-      <h2 id="equation-dialog-title">{{ editing ? 'Edit equation' : 'Equation' }}</h2>
-      <button type="button" class="equation-close dialog-close" aria-label="Close" @click="emit('close')">&times;</button>
+      <h2 id="equation-dialog-title">{{ editing ? t('equation.editTitle') : t('equation.title') }}</h2>
+      <button type="button" class="equation-close dialog-close" :aria-label="t('common.close')" @click="emit('close')">&times;</button>
     </div>
 
     <!-- A click anywhere on the writing area, incl. its empty padding, lands in the field. -->
     <div ref="fieldHost" class="equation-field" @pointerup="focusField"></div>
-    <p class="equation-tip">
-      Type it as you'd write it: <kbd>1/2</kbd> makes a fraction, <kbd>^</kbd> a power, <kbd>sqrt</kbd> a root, <kbd>alpha</kbd> α.
-      Tab moves to the next box.
-    </p>
+    <i18n-t keypath="equation.tip" tag="p" class="equation-tip">
+      <template #frac><kbd>1/2</kbd></template>
+      <template #pow><kbd>^</kbd></template>
+      <template #sqrt><kbd>sqrt</kbd></template>
+      <template #alpha><kbd>alpha</kbd></template>
+    </i18n-t>
 
     <div class="equation-palette">
-      <section v-for="group in palette" :key="group.label" :aria-label="group.label">
+      <section v-for="(group, gi) in palette" :key="gi" :aria-label="group.label">
         <h3>{{ group.label }}</h3>
         <div class="equation-keys">
           <!-- eslint-disable vue/no-v-html -- KaTeX output for our own fixed symbol list -->
           <button
             v-for="item in group.items"
-            :key="item.name"
+            :key="item.insert"
             type="button"
             class="equation-key"
             :title="item.name"
@@ -168,14 +172,14 @@ onBeforeUnmount(() => {
 
     <div class="equation-foot">
       <fieldset class="equation-mode">
-        <legend class="visually-hidden">Placement</legend>
-        <label @mousedown.prevent><input v-model="display" type="radio" :value="false" /> In the sentence</label>
-        <label @mousedown.prevent><input v-model="display" type="radio" :value="true" /> On its own line</label>
+        <legend class="visually-hidden">{{ t('equation.placement') }}</legend>
+        <label @mousedown.prevent><input v-model="display" type="radio" :value="false" /> {{ t('equation.inline') }}</label>
+        <label @mousedown.prevent><input v-model="display" type="radio" :value="true" /> {{ t('equation.block') }}</label>
       </fieldset>
       <div class="equation-actions">
-        <button type="button" class="link-btn" @click="emit('close')">Cancel</button>
+        <button type="button" class="link-btn" @click="emit('close')">{{ t('common.cancel') }}</button>
         <button type="button" class="btn btn-primary" :disabled="empty" @click="submit">
-          {{ editing ? 'Update equation' : 'Insert equation' }}
+          {{ editing ? t('equation.update') : t('equation.insert') }}
         </button>
       </div>
     </div>

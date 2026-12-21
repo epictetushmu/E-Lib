@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import * as reviewsApi from '@/api/reviews'
 import type { ReviewReply } from '@/types/review'
 import { useAuthStore } from '@/stores/auth'
@@ -18,6 +19,7 @@ const props = defineProps<{
 const emit = defineEmits<{ changed: [] }>()
 
 const auth = useAuthStore()
+const { t } = useI18n()
 const { busy, write } = useReplyWrite(() => emit('changed'))
 
 const answers = computed(() => props.thread.filter((r) => r.parent_id === props.reply.id))
@@ -33,8 +35,8 @@ async function postAnswer() {
   if (!text) return
   const ok = await write(
     () => reviewsApi.addReply(props.bookId, props.reviewUserId, props.reply.id, text),
-    'Reply posted',
-    'Could not post your reply',
+    t('reviews.replyPosted'),
+    t('reviews.postReplyFailed'),
   )
   if (ok) {
     draft.value = ''
@@ -50,34 +52,34 @@ function startEdit() {
 async function saveEdit() {
   const text = editText.value.trim()
   if (!text) return
-  if (await write(() => reviewsApi.updateReply(props.reply.id, text), 'Reply updated', 'Could not update your reply')) {
+  if (await write(() => reviewsApi.updateReply(props.reply.id, text), t('reviews.replyUpdated'), t('reviews.updateReplyFailed'))) {
     editing.value = false
   }
 }
 
 async function remove() {
-  if (!window.confirm('Delete your reply?')) return
-  await write(() => reviewsApi.deleteReply(props.reply.id), 'Reply deleted', 'Could not delete your reply')
+  if (!window.confirm(t('reviews.confirmDeleteReply'))) return
+  await write(() => reviewsApi.deleteReply(props.reply.id), t('reviews.replyDeleted'), t('reviews.deleteReplyFailed'))
 }
 </script>
 
 <template>
   <li class="reply" :class="{ 'is-deleted': reply.deleted }" data-testid="reply">
-    <p v-if="reply.deleted" class="reply-text text-muted">[deleted]</p>
+    <p v-if="reply.deleted" class="reply-text text-muted">{{ t('reviews.deleted') }}</p>
     <template v-else>
       <div class="reply-meta">
         <strong>{{ reply.username }}</strong>
         <span class="text-muted">
-          {{ shortDateTime(reply.created_at) }}<template v-if="reply.updated_at"> (edited)</template>
+          {{ shortDateTime(reply.created_at) }}<template v-if="reply.updated_at"> {{ t('reviews.edited') }}</template>
         </span>
       </div>
 
       <form v-if="editing" class="reply-form" @submit.prevent="saveEdit">
-        <label class="visually-hidden" :for="`edit-${reply.id}`">Edit your reply</label>
+        <label class="visually-hidden" :for="`edit-${reply.id}`">{{ t('reviews.editYourReply') }}</label>
         <textarea :id="`edit-${reply.id}`" v-model="editText" rows="2" maxlength="2000" required></textarea>
         <div class="reply-form-actions">
-          <button type="submit" class="btn btn-primary btn-sm" :disabled="busy">Save reply</button>
-          <button type="button" class="btn btn-outline btn-sm" @click="editing = false">Cancel</button>
+          <button type="submit" class="btn btn-primary btn-sm" :disabled="busy">{{ t('reviews.saveReply') }}</button>
+          <button type="button" class="btn btn-outline btn-sm" @click="editing = false">{{ t('common.cancel') }}</button>
         </div>
       </form>
       <template v-else>
@@ -91,12 +93,12 @@ async function remove() {
             data-testid="reply-button"
             @click="answering = !answering"
           >
-            Reply
+            {{ t('reviews.reply') }}
           </button>
           <template v-if="mine">
-            <button type="button" class="link-btn" data-testid="edit-reply-button" @click="startEdit">Edit</button>
+            <button type="button" class="link-btn" data-testid="edit-reply-button" @click="startEdit">{{ t('common.edit') }}</button>
             <button type="button" class="link-btn danger" :disabled="busy" data-testid="delete-reply-button" @click="remove">
-              Delete
+              {{ t('common.delete') }}
             </button>
           </template>
         </div>
@@ -108,25 +110,25 @@ async function remove() {
       v-if="answers.length || answering"
       class="thread"
       :class="{ 'thread-flat': depth >= 4 }"
-      :aria-label="reply.deleted ? 'Replies to a deleted reply' : `Replies to ${reply.username}`"
+      :aria-label="reply.deleted ? t('reviews.repliesToDeleted') : t('reviews.repliesTo', { name: reply.username })"
     >
       <li v-if="answering" class="reply">
         <form class="reply-form" @submit.prevent="postAnswer">
-          <label class="visually-hidden" :for="`answer-${reply.id}`">Reply to {{ reply.username }}</label>
+          <label class="visually-hidden" :for="`answer-${reply.id}`">{{ t('reviews.replyTo', { name: reply.username }) }}</label>
           <textarea
             :id="`answer-${reply.id}`"
             v-model="draft"
             rows="2"
             maxlength="2000"
             required
-            :placeholder="`Reply to ${reply.username}`"
+            :placeholder="t('reviews.replyTo', { name: reply.username })"
             data-testid="reply-input"
           ></textarea>
           <div class="reply-form-actions">
             <button type="submit" class="btn btn-primary btn-sm" :disabled="busy" data-testid="post-reply-button">
-              Post reply
+              {{ t('reviews.postReply') }}
             </button>
-            <button type="button" class="btn btn-outline btn-sm" @click="answering = false">Cancel</button>
+            <button type="button" class="btn btn-outline btn-sm" @click="answering = false">{{ t('common.cancel') }}</button>
           </div>
         </form>
       </li>

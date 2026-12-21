@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import * as booksApi from '@/api/books'
 import * as reviewsApi from '@/api/reviews'
 import * as usersApi from '@/api/users'
@@ -20,6 +21,7 @@ import ReviewForm from '@/components/ReviewForm.vue'
 const route = useRoute()
 const auth = useAuthStore()
 const toast = useToast()
+const { t } = useI18n()
 const bookId = route.params.id as string
 
 const book = ref<Book | null>(null)
@@ -51,43 +53,39 @@ const loanState = computed(() => {
 const loanCopy = computed(() => {
   const l = loan.value
   const physical = isPhysical.value
-  if (!l) return { headline: 'Reference only', detail: 'Read it in the library.' }
+  if (!l) return { headline: t('bookDetail.loan.referenceOnly'), detail: t('bookDetail.loan.readInLibrary') }
   switch (loanState.value) {
     case 'out':
       return physical
-        ? { headline: `Due back ${shortDate(l.due_at)}`, detail: 'Return it to the library desk.' }
+        ? { headline: t('bookDetail.loan.dueBack', { date: shortDate(l.due_at) }), detail: t('bookDetail.loan.returnToDesk') }
         : {
-            headline: `Yours until ${shortDate(l.due_at)}`,
-            detail: 'The loan ends by itself. Return it early to pass the copy on.',
+            headline: t('bookDetail.loan.yoursUntil', { date: shortDate(l.due_at) }),
+            detail: t('bookDetail.loan.endsByItself'),
           }
     case 'held':
       return {
-        headline: `Held for you until ${shortDate(l.pickup_by)}`,
-        detail: physical
-          ? 'Pick it up at the library desk.'
-          : 'Start reading before then, or it passes to the next reader.',
+        headline: t('bookDetail.loan.heldUntil', { date: shortDate(l.pickup_by) }),
+        detail: physical ? t('bookDetail.loan.pickUpAtDesk') : t('bookDetail.loan.startBefore'),
       }
     case 'queued':
       return {
-        headline: `You're number ${l.position} in line`,
-        detail: `We'll notify you when a copy is ${physical ? 'ready to pick up' : 'free'}.`,
+        headline: t('bookDetail.loan.position', { position: l.position }),
+        detail: physical ? t('bookDetail.loan.notifyPickup') : t('bookDetail.loan.notifyFree'),
       }
     case 'open':
       return physical
         ? {
-            headline: `${l.available} of ${l.copies} on the shelf`,
-            detail: `Reserve a copy and it's kept for you ${l.pickup_days} days. Loans last ${l.loan_days} days.`,
+            headline: t('bookDetail.loan.onShelf', { available: l.available, copies: l.copies }),
+            detail: t('bookDetail.loan.reserveDetail', { pickup: t('common.days', l.pickup_days), loan: t('common.days', l.loan_days) }),
           }
         : {
-            headline: `${l.available} of ${l.copies} ${l.copies === 1 ? 'copy' : 'copies'} free`,
-            detail: `Borrow it to read online for ${l.loan_days} days.`,
+            headline: t('bookDetail.loan.copiesFree', { available: l.available, copies: l.copies }, l.copies),
+            detail: t('bookDetail.loan.borrowDetail', l.loan_days),
           }
     default:
       return {
-        headline: `All ${l.copies === 1 ? 'copies are' : `${l.copies} copies are`} out`,
-        detail: l.waiting
-          ? `${l.waiting} ${l.waiting === 1 ? 'reader is' : 'readers are'} waiting. Join the line and we'll notify you.`
-          : "Join the waitlist and we'll notify you when one is back.",
+        headline: t('bookDetail.loan.allOut', l.copies),
+        detail: l.waiting ? t('bookDetail.loan.waiting', l.waiting) : t('bookDetail.loan.joinWaitlistHint'),
       }
   }
 })
@@ -110,12 +108,12 @@ async function handleSave() {
     const body = response.data
     if (isApiSuccess(body)) {
       saved.value = true
-      toast.success('Saved to your reading list')
+      toast.success(t('bookDetail.savedToast'))
     } else {
-      toast.error(apiErrorMessage(body as ApiError, 'Failed to save book'))
+      toast.error(apiErrorMessage(body as ApiError, t('bookDetail.saveFailed')))
     }
   } catch (err) {
-    toast.error(requestErrorMessage(err, 'An error occurred while saving the book'))
+    toast.error(requestErrorMessage(err, t('bookDetail.saveError')))
   } finally {
     saving.value = false
   }
@@ -142,35 +140,35 @@ async function lendingAction(request: () => Promise<{ data: unknown }>, success:
 const handleBorrow = () =>
   lendingAction(
     () => booksApi.borrowBook(bookId),
-    isPhysical.value ? 'Reserved — pick it up at the library desk' : 'Borrowed — happy reading',
-    isPhysical.value ? 'Could not reserve this book' : 'Could not borrow this book',
+    isPhysical.value ? t('bookDetail.toast.reserved') : t('bookDetail.toast.borrowed'),
+    isPhysical.value ? t('bookDetail.toast.reserveFailed') : t('bookDetail.toast.borrowFailed'),
   )
 
 const handleReturn = () =>
   lendingAction(
     () => booksApi.returnBook(bookId),
-    isPhysical.value ? 'Reservation cancelled' : 'Book returned',
-    'Something went wrong. Please try again.',
+    isPhysical.value ? t('bookDetail.toast.reservationCancelled') : t('bookDetail.toast.returned'),
+    t('bookDetail.toast.tryAgain'),
   )
 
 const handleRenew = () =>
-  lendingAction(() => booksApi.renewBook(bookId), 'Renewed', 'Could not renew this loan')
+  lendingAction(() => booksApi.renewBook(bookId), t('bookDetail.toast.renewed'), t('bookDetail.toast.renewFailed'))
 
 const handleJoinWaitlist = () =>
   lendingAction(
     () => booksApi.joinWaitlist(bookId),
-    "You're on the waitlist. We'll notify you when a copy is free.",
-    'Could not join the waitlist',
+    t('bookDetail.toast.joinedWaitlist'),
+    t('bookDetail.toast.joinFailed'),
   )
 
 const handleLeaveWaitlist = () =>
-  lendingAction(() => booksApi.leaveWaitlist(bookId), 'You left the waitlist', 'Something went wrong. Please try again.')
+  lendingAction(() => booksApi.leaveWaitlist(bookId), t('bookDetail.toast.leftWaitlist'), t('bookDetail.toast.tryAgain'))
 
 const handleCheckout = () =>
   lendingAction(
     () => adminApi.checkOut(bookId, checkoutEmail.value.trim()),
-    `Checked out to ${checkoutEmail.value.trim()}`,
-    'Could not check out this book',
+    t('bookDetail.toast.checkedOut', { email: checkoutEmail.value.trim() }),
+    t('bookDetail.toast.checkoutFailed'),
   ).then(() => (checkoutEmail.value = ''))
 
 async function handleDownload() {
@@ -179,7 +177,7 @@ async function handleDownload() {
     const response = await booksApi.downloadBook(bookId)
     downloadBlob(response.data, `${book.value?.title || 'book'}.pdf`)
   } catch {
-    toast.error('Failed to download the file. Please try again.')
+    toast.error(t('bookDetail.downloadFailed'))
   } finally {
     downloading.value = false
   }
@@ -189,7 +187,7 @@ async function loadBook() {
   const { data: body } = await booksApi.getBook(bookId)
   if (isApiSuccess(body)) {
     book.value = body.data
-    document.title = book.value.title || 'Book Details'
+    document.title = book.value.title || t('bookDetail.pageTitle')
   } else {
     notFound.value = true
   }
@@ -210,19 +208,19 @@ onMounted(async () => {
 
 <template>
   <div class="container detail-page">
-    <div v-if="loading" class="spinner" role="status" aria-label="Loading book details"></div>
+    <div v-if="loading" class="spinner" role="status" :aria-label="t('bookDetail.loadingLabel')"></div>
 
     <div v-else-if="notFound" class="not-found">
-      <h2>Book not found</h2>
-      <RouterLink to="/browse" class="btn btn-outline">Back to Browse</RouterLink>
+      <h2>{{ t('bookDetail.notFound') }}</h2>
+      <RouterLink to="/browse" class="btn btn-outline">{{ t('bookDetail.backToBrowse') }}</RouterLink>
     </div>
 
     <div v-else-if="book" class="detail-grid">
       <div class="cover-column">
-        <img :src="cover" class="cover" :alt="`Cover of ${book.title}`" @error="onThumbnailError" />
+        <img :src="cover" class="cover" :alt="t('bookDetail.coverAlt', { title: book.title })" @error="onThumbnailError" />
 
         <div class="actions">
-          <section v-if="isPhysical || loan" class="loan-panel" aria-label="Borrowing" data-testid="loan-panel">
+          <section v-if="isPhysical || loan" class="loan-panel" :aria-label="t('bookDetail.borrowing')" data-testid="loan-panel">
             <div class="loan-head">
               <SpineLabel v-if="isPhysical && book.shelf_location" :call-number="book.shelf_location" />
               <div>
@@ -234,7 +232,7 @@ onMounted(async () => {
             <div v-if="loan && auth.isAuthenticated" class="loan-actions">
               <template v-if="loanState === 'out'">
                 <RouterLink v-if="!isPhysical" :to="`/read/${bookId}`" class="btn btn-primary" data-testid="read-loan-button">
-                  Read
+                  {{ t('bookDetail.read') }}
                 </RouterLink>
                 <button
                   v-if="loan.renewals_left"
@@ -244,7 +242,7 @@ onMounted(async () => {
                   data-testid="renew-button"
                   @click="handleRenew"
                 >
-                  Renew for {{ loan.loan_days }} days
+                  {{ t('bookDetail.renewFor', loan.loan_days) }}
                 </button>
                 <button
                   v-if="!isPhysical"
@@ -254,7 +252,7 @@ onMounted(async () => {
                   data-testid="return-button"
                   @click="handleReturn"
                 >
-                  Return now
+                  {{ t('bookDetail.returnNow') }}
                 </button>
               </template>
               <template v-else-if="loanState === 'held'">
@@ -266,7 +264,7 @@ onMounted(async () => {
                   data-testid="start-reading-button"
                   @click="handleBorrow"
                 >
-                  Start reading
+                  {{ t('bookDetail.startReading') }}
                 </button>
                 <button
                   type="button"
@@ -275,7 +273,7 @@ onMounted(async () => {
                   data-testid="cancel-reservation-button"
                   @click="handleReturn"
                 >
-                  {{ isPhysical ? 'Cancel reservation' : 'Let it go' }}
+                  {{ isPhysical ? t('bookDetail.cancelReservation') : t('bookDetail.letItGo') }}
                 </button>
               </template>
               <button
@@ -286,7 +284,7 @@ onMounted(async () => {
                 data-testid="leave-waitlist-button"
                 @click="handleLeaveWaitlist"
               >
-                Leave the waitlist
+                {{ t('bookDetail.leaveWaitlist') }}
               </button>
               <button
                 v-else-if="loanState === 'open'"
@@ -296,7 +294,7 @@ onMounted(async () => {
                 :data-testid="isPhysical ? 'reserve-button' : 'borrow-button'"
                 @click="handleBorrow"
               >
-                {{ isPhysical ? 'Reserve for pickup' : `Borrow for ${loan.loan_days} days` }}
+                {{ isPhysical ? t('bookDetail.reserveForPickup') : t('bookDetail.borrowFor', loan.loan_days) }}
               </button>
               <button
                 v-else-if="loanState === 'full'"
@@ -306,7 +304,7 @@ onMounted(async () => {
                 data-testid="join-waitlist-button"
                 @click="handleJoinWaitlist"
               >
-                Join the waitlist
+                {{ t('bookDetail.joinWaitlist') }}
               </button>
             </div>
 
@@ -316,17 +314,17 @@ onMounted(async () => {
               data-testid="checkout-form"
               @submit.prevent="handleCheckout"
             >
-              <label for="checkout-email">Check out at the desk</label>
+              <label for="checkout-email">{{ t('bookDetail.checkoutLabel') }}</label>
               <div class="checkout-row">
                 <input
                   id="checkout-email"
                   v-model="checkoutEmail"
                   type="email"
                   required
-                  placeholder="Reader's email"
+                  :placeholder="t('bookDetail.readerEmail')"
                   data-testid="checkout-email"
                 />
-                <button type="submit" class="btn btn-outline" :disabled="lending">Check out</button>
+                <button type="submit" class="btn btn-outline" :disabled="lending">{{ t('bookDetail.checkOut') }}</button>
               </div>
             </form>
           </section>
@@ -336,7 +334,7 @@ onMounted(async () => {
             class="btn btn-outline full-width"
             data-testid="preview-button"
           >
-            Online Preview
+            {{ t('bookDetail.onlinePreview') }}
           </RouterLink>
           <template v-if="auth.isAuthenticated">
             <button
@@ -346,7 +344,7 @@ onMounted(async () => {
               data-testid="save-button"
               @click="handleSave"
             >
-              {{ saved ? 'Saved to List' : saving ? 'Saving…' : 'Save to Reading List' }}
+              {{ saved ? t('bookDetail.savedToList') : saving ? t('bookDetail.saving') : t('bookDetail.saveToList') }}
             </button>
             <template v-if="isPhysical || loan"></template>
             <button
@@ -357,28 +355,28 @@ onMounted(async () => {
               data-testid="download-button"
               @click="handleDownload"
             >
-              {{ downloading ? 'Downloading…' : 'Download PDF' }}
+              {{ downloading ? t('bookDetail.downloading') : t('bookDetail.downloadPdf') }}
             </button>
             <button
               v-else
               type="button"
               class="btn btn-outline full-width"
               disabled
-              title="This book is not available for download"
+              :title="t('bookDetail.notDownloadable')"
               data-testid="download-disabled-button"
             >
-              Download Disabled
+              {{ t('bookDetail.downloadDisabled') }}
             </button>
           </template>
           <p v-else class="text-muted login-hint" data-testid="login-hint">
-            <RouterLink :to="{ path: '/login', query: { redirect: route.fullPath } }">Log in</RouterLink>
-            to {{ isPhysical ? 'reserve' : loan ? 'borrow' : 'read online, save, or download' }} this book.
+            <RouterLink :to="{ path: '/login', query: { redirect: route.fullPath } }">{{ t('bookDetail.loginLink') }}</RouterLink>
+            {{ isPhysical ? t('bookDetail.loginTo.reserve') : loan ? t('bookDetail.loginTo.borrow') : t('bookDetail.loginTo.read') }}
           </p>
         </div>
       </div>
 
       <div class="info-column">
-        <h1 data-testid="book-title">{{ book.title || 'Untitled' }}</h1>
+        <h1 data-testid="book-title">{{ book.title || t('bookDetail.untitled') }}</h1>
 
         <div v-if="book.average_rating" class="rating-row">
           <StarRating :rating="book.average_rating" />
@@ -388,20 +386,20 @@ onMounted(async () => {
         <div v-if="book.categories?.length" class="categories">
           <span v-for="category in book.categories" :key="category" class="badge">{{ category }}</span>
         </div>
-        <p v-else class="badge standalone">Uncategorized</p>
+        <p v-else class="badge standalone">{{ t('bookDetail.uncategorized') }}</p>
 
-        <p class="description">{{ book.description || 'No description available' }}</p>
+        <p class="description">{{ book.description || t('bookDetail.noDescription') }}</p>
 
         <div class="meta-grid">
           <div>
-            <p><strong>Author:</strong> {{ book.author || 'Unknown' }}</p>
-            <p v-if="book.published_date"><strong>Published:</strong> {{ book.published_date }}</p>
-            <p v-if="book.isbn"><strong>ISBN:</strong> {{ book.isbn }}</p>
+            <p><strong>{{ t('bookDetail.meta.author') }}</strong> {{ book.author || t('bookDetail.unknown') }}</p>
+            <p v-if="book.published_date"><strong>{{ t('bookDetail.meta.published') }}</strong> {{ book.published_date }}</p>
+            <p v-if="book.isbn"><strong>{{ t('bookDetail.meta.isbn') }}</strong> {{ book.isbn }}</p>
           </div>
           <div>
-            <p v-if="book.language"><strong>Language:</strong> {{ book.language }}</p>
-            <p v-if="book.pages"><strong>Pages:</strong> {{ book.pages }}</p>
-            <p v-if="book.publisher"><strong>Publisher:</strong> {{ book.publisher }}</p>
+            <p v-if="book.language"><strong>{{ t('bookDetail.meta.language') }}</strong> {{ book.language }}</p>
+            <p v-if="book.pages"><strong>{{ t('bookDetail.meta.pages') }}</strong> {{ book.pages }}</p>
+            <p v-if="book.publisher"><strong>{{ t('bookDetail.meta.publisher') }}</strong> {{ book.publisher }}</p>
           </div>
         </div>
 
@@ -415,8 +413,8 @@ onMounted(async () => {
           @submitted="loadReviews"
         />
         <p v-else class="alert alert-info">
-          <RouterLink :to="{ path: '/login', query: { redirect: route.fullPath } }">Log in</RouterLink>
-          to leave a review.
+          <RouterLink :to="{ path: '/login', query: { redirect: route.fullPath } }">{{ t('bookDetail.loginLink') }}</RouterLink>
+          {{ t('bookDetail.loginTo.review') }}
         </p>
         <ReviewList :reviews="reviews" :book-id="bookId" @changed="loadReviews" />
       </div>

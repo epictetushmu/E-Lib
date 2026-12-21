@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter, type LocationQueryRaw } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import * as booksApi from '@/api/books'
 import { isApiSuccess } from '@/types/api'
 import type { CatalogResult, ContentSearchResult, FacetOption } from '@/types/book'
@@ -11,21 +12,13 @@ import { useContentSearchEnabled } from '@/composables/useContentSearchEnabled'
 type Mode = 'title' | 'content'
 type Facet = 'category' | 'format' | 'author'
 
-const SORTS = [
-  { value: 'title', label: 'Title A–Z' },
-  { value: 'newest', label: 'Recently added' },
-  { value: 'year_desc', label: 'Newest published' },
-  { value: 'year_asc', label: 'Oldest published' },
-  { value: 'views', label: 'Most viewed' },
-]
-const FACET_GROUPS: { key: Facet; label: string }[] = [
-  { key: 'category', label: 'Subject' },
-  { key: 'author', label: 'Author' },
-  { key: 'format', label: 'Format' },
-]
+// Labels are search.sorts.<value> / search.facets.<key>.
+const SORTS = ['title', 'newest', 'year_desc', 'year_asc', 'views']
+const FACET_GROUPS: Facet[] = ['category', 'author', 'format']
 
 const route = useRoute()
 const router = useRouter()
+const { t, te } = useI18n()
 
 /** Every filter lives in the URL, so a search can be shared, bookmarked and stepped back through. */
 function list(key: string): string[] {
@@ -53,8 +46,8 @@ const activeCount = computed(
 )
 const yearLabel = computed(() => {
   if (yearFrom.value && yearTo.value) return yearFrom.value === yearTo.value ? yearFrom.value : `${yearFrom.value}–${yearTo.value}`
-  if (yearFrom.value) return `From ${yearFrom.value}`
-  return yearTo.value ? `Until ${yearTo.value}` : ''
+  if (yearFrom.value) return t('search.yearFrom', { year: yearFrom.value })
+  return yearTo.value ? t('search.yearUntil', { year: yearTo.value }) : ''
 })
 
 const catalog = ref<CatalogResult | null>(null)
@@ -93,7 +86,8 @@ function toggleExpanded(facet: Facet) {
 }
 
 function facetLabel(facet: Facet, value: string): string {
-  return facet === 'format' ? value.toUpperCase() : value
+  if (facet !== 'format') return value
+  return te(`search.formats.${value}`) ? t(`search.formats.${value}`) : value.toUpperCase()
 }
 
 function go(changes: LocationQueryRaw, push = true) {
@@ -149,9 +143,9 @@ async function runCatalog() {
     })
     if (id !== latestSearch) return
     if (isApiSuccess(data)) catalog.value = data.data
-    else error.value = 'Search is unavailable right now. Try again in a moment.'
+    else error.value = t('search.unavailable')
   } catch {
-    if (id === latestSearch) error.value = 'Search is unavailable right now. Try again in a moment.'
+    if (id === latestSearch) error.value = t('search.unavailable')
   } finally {
     if (id === latestSearch) loading.value = false
   }
@@ -172,9 +166,9 @@ async function runContent() {
     const { data } = await booksApi.contentSearch(trimmed)
     if (id !== latestSearch) return
     contentResults.value = isApiSuccess(data) ? data.data : []
-    if (!contentResults.value.length) error.value = `No pages found for "${trimmed}".`
+    if (!contentResults.value.length) error.value = t('search.noPagesFor', { q: trimmed })
   } catch {
-    if (id === latestSearch) error.value = 'An error occurred while searching.'
+    if (id === latestSearch) error.value = t('search.error')
   } finally {
     if (id === latestSearch) loading.value = false
   }
@@ -196,8 +190,8 @@ watch(
 
 <template>
   <div class="container search-page" data-testid="search-page">
-    <h1>Search</h1>
-    <div v-if="contentSearchEnabled" class="search-modes" role="group" aria-label="What to search">
+    <h1>{{ t('search.title') }}</h1>
+    <div v-if="contentSearchEnabled" class="search-modes" role="group" :aria-label="t('search.modes')">
       <button
         type="button"
         class="mode-btn"
@@ -205,7 +199,7 @@ watch(
         data-testid="search-mode-title"
         @click="setMode('title')"
       >
-        Catalog
+        {{ t('search.modeCatalog') }}
       </button>
       <button
         type="button"
@@ -214,19 +208,19 @@ watch(
         data-testid="search-mode-content"
         @click="setMode('content')"
       >
-        Inside books
+        {{ t('search.modeContent') }}
       </button>
     </div>
     <form class="search-bar" data-testid="search-form" @submit.prevent="submit">
       <input
         v-model="searchTerm"
         type="search"
-        :placeholder="mode === 'content' ? 'Search for a topic, idea or phrase…' : 'Title or author'"
+        :placeholder="mode === 'content' ? t('search.contentPlaceholder') : t('search.catalogPlaceholder')"
         :maxlength="mode === 'content' ? 300 : 200"
-        aria-label="Search books"
+        :aria-label="t('nav.searchLabel')"
         data-testid="search-input"
       />
-      <button type="submit" class="btn btn-primary" data-testid="search-submit">Search</button>
+      <button type="submit" class="btn btn-primary" data-testid="search-submit">{{ t('common.search') }}</button>
     </form>
 
     <template v-if="mode === 'title'">
@@ -239,41 +233,41 @@ watch(
           data-testid="filters-toggle"
           @click="filtersOpen = !filtersOpen"
         >
-          Filters<span v-if="activeCount"> ({{ activeCount }})</span>
+          {{ t('search.filters') }}<span v-if="activeCount"> ({{ activeCount }})</span>
         </button>
 
-        <aside id="catalog-filters" class="filters" :class="{ 'filters--open': filtersOpen }" aria-label="Filters">
-          <template v-for="group in FACET_GROUPS" :key="group.key">
-          <fieldset class="facet" :data-testid="`facet-${group.key}`">
-            <legend>{{ group.label }}</legend>
-            <p v-if="!options(group.key).length" class="facet-empty">None in these results</p>
-            <label v-for="opt in shown(group.key)" :key="opt.value" class="facet-option">
+        <aside id="catalog-filters" class="filters" :class="{ 'filters--open': filtersOpen }" :aria-label="t('search.filters')">
+          <template v-for="group in FACET_GROUPS" :key="group">
+          <fieldset class="facet" :data-testid="`facet-${group}`">
+            <legend>{{ t(`search.facets.${group}`) }}</legend>
+            <p v-if="!options(group).length" class="facet-empty">{{ t('search.facetEmpty') }}</p>
+            <label v-for="opt in shown(group)" :key="opt.value" class="facet-option">
               <input
                 type="checkbox"
-                :checked="selected[group.key].includes(opt.value)"
-                :data-testid="`facet-${group.key}-${opt.value}`"
-                @change="toggle(group.key, opt.value)"
+                :checked="selected[group].includes(opt.value)"
+                :data-testid="`facet-${group}-${opt.value}`"
+                @change="toggle(group, opt.value)"
               />
-              <span class="facet-name">{{ facetLabel(group.key, opt.value) }}</span>
-              <span class="facet-count" :data-testid="`facet-${group.key}-${opt.value}-count`">{{ opt.count }}</span>
+              <span class="facet-name">{{ facetLabel(group, opt.value) }}</span>
+              <span class="facet-count" :data-testid="`facet-${group}-${opt.value}-count`">{{ opt.count }}</span>
             </label>
             <button
-              v-if="options(group.key).length > SHOWN"
+              v-if="options(group).length > SHOWN"
               type="button"
               class="facet-more"
-              :aria-expanded="expanded.has(group.key)"
-              @click="toggleExpanded(group.key)"
+              :aria-expanded="expanded.has(group)"
+              @click="toggleExpanded(group)"
             >
-              {{ expanded.has(group.key) ? 'Show fewer' : `Show all ${options(group.key).length}` }}
+              {{ expanded.has(group) ? t('search.showFewer') : t('search.showAll', { n: options(group).length }) }}
             </button>
           </fieldset>
 
-          <form v-if="group.key === 'category'" class="facet facet-years" data-testid="facet-year" @submit.prevent="applyYears">
+          <form v-if="group === 'category'" class="facet facet-years" data-testid="facet-year" @submit.prevent="applyYears">
             <fieldset>
-              <legend>Published</legend>
+              <legend>{{ t('search.published') }}</legend>
               <div class="year-fields">
                 <label>
-                  From
+                  {{ t('search.from') }}
                   <input
                     v-model="yearInput.from"
                     type="text"
@@ -285,7 +279,7 @@ watch(
                   />
                 </label>
                 <label>
-                  To
+                  {{ t('search.to') }}
                   <input
                     v-model="yearInput.to"
                     type="text"
@@ -297,7 +291,7 @@ watch(
                   />
                 </label>
               </div>
-              <button type="submit" class="btn btn-outline year-apply" data-testid="year-apply">Apply</button>
+              <button type="submit" class="btn btn-outline year-apply" data-testid="year-apply">{{ t('search.apply') }}</button>
             </fieldset>
           </form>
           </template>
@@ -307,26 +301,28 @@ watch(
           <div class="results-bar">
             <p class="results-total" data-testid="catalog-total">
               <template v-if="catalog">
-                {{ catalog.total }} {{ catalog.total === 1 ? 'book' : 'books' }}<template v-if="searchTerm.trim()">
-                  for “{{ searchTerm.trim() }}”</template
-                >
+                {{
+                  searchTerm.trim()
+                    ? t('search.totalFor', { n: catalog.total, q: searchTerm.trim() }, catalog.total)
+                    : t('search.total', catalog.total)
+                }}
               </template>
             </p>
             <label class="sort">
-              Sort by
+              {{ t('search.sortBy') }}
               <select :value="sort" data-testid="catalog-sort" @change="go({ sort: ($event.target as HTMLSelectElement).value })">
-                <option v-for="s in SORTS" :key="s.value" :value="s.value">{{ s.label }}</option>
+                <option v-for="s in SORTS" :key="s" :value="s">{{ t(`search.sorts.${s}`) }}</option>
               </select>
             </label>
           </div>
 
-          <ul v-if="activeCount" class="active-filters" aria-label="Active filters">
+          <ul v-if="activeCount" class="active-filters" :aria-label="t('search.activeFilters')">
             <template v-for="(values, facet) in selected" :key="facet">
               <li v-for="value in values" :key="`${facet}-${value}`">
                 <button
                   type="button"
                   class="active-filter"
-                  :aria-label="`Remove filter ${facetLabel(facet, value)}`"
+                  :aria-label="t('search.removeFilter', { name: facetLabel(facet, value) })"
                   @click="toggle(facet, value)"
                 >
                   {{ facetLabel(facet, value) }} <span aria-hidden="true">×</span>
@@ -334,30 +330,27 @@ watch(
               </li>
             </template>
             <li v-if="yearLabel">
-              <button type="button" class="active-filter" :aria-label="`Remove filter published ${yearLabel}`" @click="clearYears">
+              <button type="button" class="active-filter" :aria-label="t('search.removeYearFilter', { range: yearLabel })" @click="clearYears">
                 {{ yearLabel }} <span aria-hidden="true">×</span>
               </button>
             </li>
-            <li><button type="button" class="clear-filters" data-testid="clear-filters" @click="clearFilters">Clear filters</button></li>
+            <li><button type="button" class="clear-filters" data-testid="clear-filters" @click="clearFilters">{{ t('search.clearFilters') }}</button></li>
           </ul>
 
-          <div v-if="loading && !catalog" class="spinner" role="status" aria-label="Searching" data-testid="search-loading"></div>
+          <div v-if="loading && !catalog" class="spinner" role="status" :aria-label="t('search.searching')" data-testid="search-loading"></div>
           <p v-else-if="error" class="text-muted" data-testid="search-message">{{ error }}</p>
           <div v-else-if="catalog && !catalog.books.length" class="empty" data-testid="search-message">
-            <p>{{ searchTerm.trim() ? `No books found for "${searchTerm.trim()}".` : 'No books match these filters.' }}</p>
-            <p class="text-muted">
-              <template v-if="activeCount">Remove a filter, or </template>try fewer or different words — titles and authors are matched
-              as written, in Greek or English.
-            </p>
+            <p>{{ searchTerm.trim() ? t('search.noBooksFor', { q: searchTerm.trim() }) : t('search.noBooksMatch') }}</p>
+            <p class="text-muted">{{ activeCount ? t('search.hintWithFilters') : t('search.hint') }}</p>
           </div>
           <template v-else-if="catalog">
             <div class="grid-books" :class="{ 'is-stale': loading }" data-testid="search-results">
               <BookCard v-for="book in catalog.books" :key="idToString(book._id)" :book="book" />
             </div>
-            <nav v-if="pageCount > 1" class="pager" aria-label="Pages">
-              <button type="button" class="btn btn-outline" :disabled="page <= 1" @click="go({ page: page - 1 })">Previous</button>
-              <span>Page {{ page }} of {{ pageCount }}</span>
-              <button type="button" class="btn btn-outline" :disabled="page >= pageCount" @click="go({ page: page + 1 })">Next</button>
+            <nav v-if="pageCount > 1" class="pager" :aria-label="t('search.pages')">
+              <button type="button" class="btn btn-outline" :disabled="page <= 1" @click="go({ page: page - 1 })">{{ t('search.previous') }}</button>
+              <span>{{ t('search.pageOf', { page, count: pageCount }) }}</span>
+              <button type="button" class="btn btn-outline" :disabled="page >= pageCount" @click="go({ page: page + 1 })">{{ t('search.next') }}</button>
             </nav>
           </template>
         </section>
@@ -365,7 +358,7 @@ watch(
     </template>
 
     <template v-else>
-      <div v-if="loading" class="spinner" role="status" aria-label="Searching" data-testid="search-loading"></div>
+      <div v-if="loading" class="spinner" role="status" :aria-label="t('search.searching')" data-testid="search-loading"></div>
       <p v-else-if="error" class="text-muted" data-testid="search-message">{{ error }}</p>
       <ol v-else-if="hasSearched" class="content-results" data-testid="content-results">
         <li v-for="result in contentResults" :key="idToString(result.book._id)" class="content-result">
@@ -377,16 +370,14 @@ watch(
                 class="match"
                 :data-testid="`content-match-${idToString(result.book._id)}-${match.page}`"
               >
-                <span class="match-page">Page {{ match.page }}</span>
+                <span class="match-page">{{ t('search.page', { page: match.page }) }}</span>
                 <span class="match-snippet">{{ match.snippet }}</span>
               </RouterLink>
             </li>
           </ul>
         </li>
       </ol>
-      <p v-else class="text-muted" data-testid="search-message">
-        Describe what you are looking for, in Greek or English, to find the pages that cover it.
-      </p>
+      <p v-else class="text-muted" data-testid="search-message">{{ t('search.contentPrompt') }}</p>
     </template>
   </div>
 </template>
