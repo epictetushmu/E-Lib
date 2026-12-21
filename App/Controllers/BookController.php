@@ -354,6 +354,57 @@ class BookController
     }
 
     /**
+     * GET /api/v1/books/{id}/progress — the caller's saved page in this book, or null.
+     */
+    public function getProgress(string $bookId): void
+    {
+        $userId = AuthenticatedUser::id();
+        if ($userId === null) {
+            ResponseHandler::respond(false, 'Authentication required', 401);
+            return;
+        }
+        ResponseHandler::respond(true, $this->bookService->getProgress($bookId, $userId));
+    }
+
+    /**
+     * PUT /api/v1/books/{id}/progress {page, total_pages} — remember where the caller is in a book they can read.
+     */
+    public function saveProgress(string $bookId): void
+    {
+        $userId = AuthenticatedUser::id();
+        if ($userId === null) {
+            ResponseHandler::respond(false, 'Authentication required', 401);
+            return;
+        }
+        $data = $this->jsonBody();
+        $result = $this->bookService->saveProgress(
+            $bookId,
+            $userId,
+            AuthenticatedUser::isAdmin(),
+            $data['page'] ?? null,
+            $data['total_pages'] ?? null
+        );
+        match ($result) {
+            'invalid' => ResponseHandler::respond(false, 'page and total_pages must be whole numbers, 1 <= page <= total_pages', 422),
+            'forbidden' => ResponseHandler::respond(false, 'You cannot read this book', 403),
+            'saved' => ResponseHandler::respond(true, 'Progress saved'),
+        };
+    }
+
+    /**
+     * GET /api/v1/user/reading — the caller's unfinished books, most recent first (Home's "Continue reading").
+     */
+    public function readingList(): void
+    {
+        $userId = AuthenticatedUser::id();
+        if ($userId === null) {
+            ResponseHandler::respond(false, 'Authentication required', 401);
+            return;
+        }
+        ResponseHandler::respond(true, $this->bookService->readingList($userId, AuthenticatedUser::isAdmin()));
+    }
+
+    /**
      * POST /api/v1/admin/loans/checkout {book_id, email} — hand a physical copy over at the desk:
      * the reader's reservation becomes a loan, or a walk-in takes a free copy.
      */
