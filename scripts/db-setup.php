@@ -219,6 +219,13 @@ $indexPlan = [
             'options' => ['name' => 'idx_email_status_created'],
         ],
     ],
+    'SearchLog' => [
+        [
+            // TTL: MongoDB drops searches older than the statistics page looks back.
+            'key' => ['created_at' => 1],
+            'options' => ['name' => 'ttl_created', 'expireAfterSeconds' => App\Models\SearchLog::RETENTION_DAYS * 86400],
+        ],
+    ],
 ];
 
 foreach ($indexPlan as $collectionName => $indexes) {

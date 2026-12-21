@@ -5,6 +5,7 @@ namespace App\Controllers;
 use App\Services\BookMetadataService;
 use App\Services\BookService;
 use App\Services\ContentSearchService;
+use App\Services\StatsService;
 use App\Services\UserService;
 use App\Includes\AuthenticatedUser;
 use App\Includes\ResponseHandler;
@@ -19,11 +20,13 @@ class BookController
 
     private BookService $bookService;
     private ContentSearchService $contentSearchService;
+    private StatsService $statsService;
 
     public function __construct()
     {
         $this->bookService = new BookService();
         $this->contentSearchService = new ContentSearchService();
+        $this->statsService = new StatsService();
     }
 
     public function featuredBooks(): void
@@ -341,6 +344,18 @@ class BookController
     }
 
     /**
+     * GET /api/v1/admin/stats — most-borrowed books, waitlists, overdue rate and search statistics.
+     */
+    public function adminStats(): void
+    {
+        if (!AuthenticatedUser::isAdmin()) {
+            ResponseHandler::respond(false, 'Unauthorized: Admin privileges required', 403);
+            return;
+        }
+        ResponseHandler::respond(true, $this->statsService->adminStats());
+    }
+
+    /**
      * GET /api/v1/user/loans — the caller's own loans and reservations.
      */
     public function userLoans(): void
@@ -569,6 +584,13 @@ class BookController
             BookDisplayHelper::applyThumbnailForApi($book);
         }
         unset($book);
+        // Log plain text searches only (logSearch skips an empty q): paging, filtering and re-sorting re-run a
+        // search, and a filtered result count would say nothing about whether the library has the book.
+        $refined = $result['page'] !== 1 || ($_GET['sort'] ?? 'title') !== 'title'
+            || array_intersect_key($_GET, array_flip(['category', 'format', 'author', 'year_from', 'year_to'])) !== [];
+        if (!$refined) {
+            $this->statsService->logSearch('catalog', is_string($_GET['q'] ?? null) ? $_GET['q'] : '', $result['total']);
+        }
         ResponseHandler::respond(true, $result);
     }
 
@@ -589,6 +611,7 @@ class BookController
         }
 
         $results = $this->contentSearchService->search($query, !AuthenticatedUser::isAdmin());
+        $this->statsService->logSearch('content', $query, count($results));
         foreach ($results as &$result) {
             unset($result['book']['pdf_path'], $result['book']['file_path'], $result['book']['reviews']);
             BookDisplayHelper::applyThumbnailForApi($result['book']);

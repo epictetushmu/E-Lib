@@ -371,6 +371,7 @@ onMounted(loadBooks)
       <h1 data-testid="dashboard-heading">{{ t('admin.dashboard.heading') }}</h1>
       <div class="header-actions">
         <RouterLink to="/admin/loans" class="link-btn" data-testid="loans-link">{{ t('admin.shared.loans') }}</RouterLink>
+        <RouterLink to="/admin/stats" class="link-btn" data-testid="stats-link">{{ t('admin.dashboard.statistics') }}</RouterLink>
         <RouterLink to="/admin/logs" class="link-btn">{{ t('admin.dashboard.serverLogs') }}</RouterLink>
         <button type="button" class="btn btn-outline" data-testid="add-physical-button" @click="openNewPhysical">
           {{ t('admin.dashboard.addPhysical') }}
