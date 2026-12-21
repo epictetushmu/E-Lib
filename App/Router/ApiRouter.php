@@ -68,6 +68,11 @@ class ApiRouter
         ['method' => 'PUT', 'path' => '/api/v1/annotations/([0-9a-f]{24})', 'handler' => [AnnotationController::class, 'update']],
         ['method' => 'DELETE', 'path' => '/api/v1/annotations/([0-9a-f]{24})', 'handler' => [AnnotationController::class, 'delete']],
 
+        // The signed-in user's reading progress
+        ['method' => 'GET', 'path' => '/api/v1/books/([0-9a-f]{24})/progress', 'handler' => [BookController::class, 'getProgress']],
+        ['method' => 'PUT', 'path' => '/api/v1/books/([0-9a-f]{24})/progress', 'handler' => [BookController::class, 'saveProgress']],
+        ['method' => 'GET', 'path' => '/api/v1/user/reading', 'handler' => [BookController::class, 'readingList']],
+
         ['method' => 'GET', 'path' => '/api/v1/books/([0-9a-f]{24})/download', 'handler' => [BookController::class, 'downloadBook']],
         ['method' => 'POST', 'path' => '/api/v1/books/([0-9a-f]{24})/borrow', 'handler' => [BookController::class, 'borrowBook']],
         ['method' => 'POST', 'path' => '/api/v1/books/([0-9a-f]{24})/return', 'handler' => [BookController::class, 'returnBook']],
@@ -135,6 +140,9 @@ class ApiRouter
         ['path' => '/api/v1/books/([0-9a-f]{24})/annotations/friends', 'method' => 'GET'],
         ['path' => '/api/v1/annotations', 'method' => 'PUT'],
         ['path' => '/api/v1/annotations', 'method' => 'DELETE'],
+        // Reading progress (GET /api/v1/user/reading is covered by the /api/v1/user prefix)
+        ['path' => '/api/v1/books/([0-9a-f]{24})/progress', 'method' => 'GET'],
+        ['path' => '/api/v1/books/([0-9a-f]{24})/progress', 'method' => 'PUT'],
         // Friends (prefix match covers /api/v1/friends/{id}/accept and /library)
         ['path' => '/api/v1/user/sharing', 'method' => 'POST'],
         ['path' => '/api/v1/friends', 'method' => 'GET'],

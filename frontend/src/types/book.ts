@@ -127,3 +127,19 @@ export interface ContentSearchResult {
   book: Book
   matches: { page: number; snippet: string }[]
 }
+
+/** Where the signed-in reader is in a book (GET/PUT /v1/books/{id}/progress). */
+export interface ReadingProgress {
+  page: number
+  total_pages: number
+}
+
+/** One unfinished book from GET /v1/user/reading. can_read false = their loan ended: link to the book page. */
+export interface ReadingListItem extends ReadingProgress {
+  _id: string
+  title: string
+  author: string
+  thumbnail: string
+  updated_at: string | null
+  can_read: boolean
+}

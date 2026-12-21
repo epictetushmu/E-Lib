@@ -4,6 +4,7 @@ namespace Tests\Unit\Services;
 
 use App\Models\Books;
 use App\Models\Loans;
+use App\Models\ReadingProgress;
 use App\Models\ReviewReplies;
 use App\Services\NotificationService;
 use App\Services\BookService;
@@ -564,5 +565,68 @@ class BookServiceTest extends ServiceTestCase
         $this->inject($service, 'replies', $replies);
 
         $this->assertFalse($service->editReply('0123456789abcdef01234567', 'not-the-author', 'Edited'));
+    }
+
+    #[DataProvider('invalidProgressProvider')]
+    public function testSaveProgressRejectsBadPagesBeforeTouchingTheDatabase(mixed $page, mixed $total): void
+    {
+        $books = $this->createMock(Books::class);
+        $books->expects($this->never())->method('getBookDetails');
+        $progress = $this->createMock(ReadingProgress::class);
+        $progress->expects($this->never())->method('save');
+        $service = $this->service($books);
+        $this->inject($service, 'progress', $progress);
+
+        $this->assertSame('invalid', $service->saveProgress('b1', 'u1', false, $page, $total));
+    }
+
+    public static function invalidProgressProvider(): array
+    {
+        return [
+            'missing' => [null, null],
+            'string page' => ['3', 10],
+            'float page' => [2.5, 10],
+            'zero' => [0, 10],
+            'past the end' => [11, 10],
+            'absurd total' => [1, BookService::MAX_PAGES + 1],
+        ];
+    }
+
+    #[DataProvider('unreadableBookProvider')]
+    public function testSaveProgressRefusesBooksTheUserCannotRead(?array $book): void
+    {
+        $books = $this->createMock(Books::class);
+        $books->method('getBookDetails')->willReturn($book);
+        $loans = $this->createMock(Loans::class);
+        $loans->method('activeFor')->willReturn(null);
+        $progress = $this->createMock(ReadingProgress::class);
+        $progress->expects($this->never())->method('save');
+        $service = $this->service($books);
+        $this->inject($service, 'loans', $loans);
+        $this->inject($service, 'progress', $progress);
+
+        $this->assertSame('forbidden', $service->saveProgress('b1', 'u1', false, 3, 10));
+    }
+
+    public static function unreadableBookProvider(): array
+    {
+        return [
+            'no such book' => [null],
+            'draft' => [['_id' => 'b1', 'status' => 'draft']],
+            'lent, no loan' => [['_id' => 'b1', 'status' => 'public', 'loan_copies' => 2]],
+            'physical' => [['_id' => 'b1', 'status' => 'public', 'file_type' => 'physical']],
+        ];
+    }
+
+    public function testSaveProgressSavesForAReadableBook(): void
+    {
+        $books = $this->createMock(Books::class);
+        $books->method('getBookDetails')->willReturn(['_id' => 'b1', 'status' => 'public', 'loan_copies' => 0]);
+        $progress = $this->createMock(ReadingProgress::class);
+        $progress->expects($this->once())->method('save')->with('u1', 'b1', 10, 10);
+        $service = $this->service($books);
+        $this->inject($service, 'progress', $progress);
+
+        $this->assertSame('saved', $service->saveProgress('b1', 'u1', false, 10, 10));
     }
 }

@@ -196,6 +196,18 @@ $indexPlan = [
             'options' => ['name' => 'idx_users_created'],
         ],
     ],
+    'ReadingProgress' => [
+        [
+            // Home's "Continue reading": a reader's books, most recent first.
+            'key' => ['user_id' => 1, 'updated_at' => -1],
+            'options' => ['name' => 'idx_user_updated'],
+        ],
+        [
+            // Cascade delete when a book is deleted.
+            'key' => ['book_id' => 1],
+            'options' => ['name' => 'idx_book'],
+        ],
+    ],
     'Notifications' => [
         [
             'key' => ['user_id' => 1, 'created_at' => -1],

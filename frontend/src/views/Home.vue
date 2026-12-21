@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref } from 'vue'
+import { onMounted, onUnmounted, ref, watch } from 'vue'
 import * as booksApi from '@/api/books'
 import { isApiSuccess } from '@/types/api'
-import type { Book } from '@/types/book'
+import type { Book, ReadingListItem } from '@/types/book'
 import { useAuthStore } from '@/stores/auth'
 import BookCard from '@/components/BookCard.vue'
 import LoginForm from '@/components/LoginForm.vue'
@@ -34,6 +34,24 @@ async function loadFeatured() {
     loading.value = false
   }
 }
+
+/* Continue reading: signed-in readers' unfinished books. Optional, so it stays hidden while it loads,
+   when there's nothing in progress, or if the request fails — no spinner flashing up for nothing. */
+const reading = ref<ReadingListItem[]>([])
+
+async function loadReading() {
+  reading.value = []
+  if (!auth.isAuthenticated) return
+  try {
+    const { data } = await booksApi.getReadingList()
+    if (isApiSuccess(data) && auth.isAuthenticated) reading.value = data.data
+  } catch {
+    // stays hidden
+  }
+}
+
+// Also after signing in from the modal below, without leaving the page.
+watch(() => auth.isAuthenticated, loadReading, { immediate: true })
 
 function onScroll() {
   if (auth.isAuthenticated || authModalDismissed.value || showAuthModal.value) return
@@ -72,6 +90,25 @@ onUnmounted(() => {
           <a href="#featured" class="btn btn-primary">Browse the collection</a>
           <RouterLink to="/search" class="btn btn-outline hero-btn-light">Search the catalog</RouterLink>
         </div>
+      </div>
+    </section>
+
+    <section
+      v-if="reading.length"
+      class="container featured-section reading-section"
+      aria-labelledby="continue-reading-title"
+      data-testid="continue-reading"
+    >
+      <h2 id="continue-reading-title" class="section-title">Continue reading</h2>
+      <div class="grid-books reading-row">
+        <BookCard
+          v-for="item in reading"
+          :key="item._id"
+          :book="item"
+          :progress="{ page: item.page, total: item.total_pages }"
+          :to="item.can_read ? { path: `/read/${item._id}`, query: { page: item.page } } : `/books/${item._id}`"
+          :link-label="item.can_read ? 'Continue reading' : 'Borrow again to keep reading'"
+        />
       </div>
     </section>
 

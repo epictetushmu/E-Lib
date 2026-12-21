@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Books;
 use App\Models\Loans;
+use App\Models\ReadingProgress;
 use App\Models\ReviewReplies;
 use App\Models\Users;
 use App\Helpers\BookDisplayHelper;
@@ -21,6 +22,7 @@ class BookService
     private Loans $loans;
     private NotificationService $notifications;
     private ReviewReplies $replies;
+    private ReadingProgress $progress;
 
     /** Longest reply, in characters (controllers check it before calling addReply/editReply). */
     public const REPLY_MAX_LENGTH = ReviewReplies::MAX_LENGTH;
@@ -31,6 +33,7 @@ class BookService
         $this->loans = new Loans();
         $this->notifications = new NotificationService();
         $this->replies = new ReviewReplies();
+        $this->progress = new ReadingProgress();
     }
 
     /**
@@ -81,6 +84,59 @@ class BookService
     public function hasActiveLoan(string $bookId, string $userId): bool
     {
         return $this->loans->activeFor($bookId, $userId) !== null;
+    }
+
+    /** Page counts above this are refused as nonsense (total_pages comes from the reader, not the server). */
+    public const MAX_PAGES = 100000;
+
+    /**
+     * Remember the page the user is on. Only for a PDF they can read right now, with 1 <= page <= totalPages.
+     *
+     * @return 'saved'|'invalid'|'forbidden'
+     */
+    public function saveProgress(string $bookId, string $userId, bool $isAdmin, mixed $page, mixed $totalPages): string
+    {
+        if (!is_int($page) || !is_int($totalPages) || $page < 1 || $page > $totalPages || $totalPages > self::MAX_PAGES) {
+            return 'invalid';
+        }
+        $book = $this->book->getBookDetails($bookId);
+        if (!$book || self::isPhysical($book) || !$this->canRead($book, $userId, $isAdmin)) {
+            return 'forbidden';
+        }
+        $this->progress->save($userId, $bookId, $page, $totalPages);
+        return 'saved';
+    }
+
+    /**
+     * @return array{page: int, total_pages: int}|null
+     */
+    public function getProgress(string $bookId, string $userId): ?array
+    {
+        $doc = $this->progress->get($userId, $bookId);
+        return $doc ? ['page' => (int) $doc['page'], 'total_pages' => (int) $doc['total_pages']] : null;
+    }
+
+    /**
+     * Home's "Continue reading": unfinished public books, most recent first. A book the user can't read any
+     * more (their loan ended) stays listed with can_read false, so the card can send them to its page to borrow it again.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function readingList(string $userId, bool $isAdmin, int $limit = 10): array
+    {
+        return array_map(function (array $row) use ($userId, $isAdmin): array {
+            $book = $row['book'];
+            return [
+                '_id' => $row['book_id'],
+                'title' => (string) ($book['title'] ?? ''),
+                'author' => (string) ($book['author'] ?? ''),
+                'thumbnail' => BookDisplayHelper::thumbnailUrl($book),
+                'page' => (int) $row['page'],
+                'total_pages' => (int) $row['total_pages'],
+                'updated_at' => self::isoDate($row['updated_at'] ?? null),
+                'can_read' => $this->canRead($book, $userId, $isAdmin),
+            ];
+        }, $this->progress->inProgressFor($userId, $limit));
     }
 
     /**

@@ -1,6 +1,6 @@
 import client from './client'
 import type { ApiResponse } from '@/types/api'
-import type { Book, CatalogQuery, CatalogResult, ContentSearchResult } from '@/types/book'
+import type { Book, CatalogQuery, CatalogResult, ContentSearchResult, ReadingListItem, ReadingProgress } from '@/types/book'
 
 export function getFeaturedBooks() {
   return client.get<ApiResponse<Book[]>>('/v1/books/featured')
@@ -36,6 +36,23 @@ export function contentSearch(query: string) {
 
 export function getBook(id: string) {
   return client.get<ApiResponse<Book>>(`/v1/books/${id}`)
+}
+
+export function getProgress(bookId: string) {
+  return client.get<ApiResponse<ReadingProgress | null>>(`/v1/books/${bookId}/progress`)
+}
+
+/** keepalive lets the last save outlive the page (closing the tab); unlike sendBeacon it keeps the Bearer header. */
+export function saveProgress(bookId: string, progress: ReadingProgress) {
+  return client.put<ApiResponse<string>>(`/v1/books/${bookId}/progress`, progress, {
+    adapter: 'fetch',
+    fetchOptions: { keepalive: true },
+  })
+}
+
+/** The signed-in reader's unfinished books, most recent first. */
+export function getReadingList() {
+  return client.get<ApiResponse<ReadingListItem[]>>('/v1/user/reading')
 }
 
 export function thumbnailUrl(bookId: string): string {
